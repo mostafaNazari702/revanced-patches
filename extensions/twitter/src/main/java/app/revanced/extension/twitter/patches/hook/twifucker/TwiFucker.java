@@ -37,13 +37,6 @@ public final class TwiFucker {
             json.remove("recommended_users");
         }
     }
-
-    private void jsonCheckAndRemoveThreads(@NotNull JSONObject json) {
-        if (json.has("threads")) {
-            Log.d("ReVanced", "Handle threads: " + json);
-            json.remove("threads");
-        }
-    }
     // endregion
 
     // region data
@@ -59,6 +52,7 @@ public final class TwiFucker {
                         .map(obj -> obj.optJSONObject("timeline_response"))
                         .map(obj -> obj.optJSONObject("timeline")))
                 .or(() -> Optional.ofNullable(json.optJSONObject("timeline_response")))
+                .or(() -> Optional.ofNullable(json.optJSONObject("timelineResponse")))
                 .map(obj -> obj.optJSONArray("instructions"))
                 .orElse(null);
     }
@@ -71,15 +65,6 @@ public final class TwiFucker {
                         )
                 );
     }
-
-    @Nullable
-    private JSONObject dataGetLegacy(@NotNull JSONObject json) {
-        return Optional.ofNullable(json.optJSONObject("tweet_result"))
-                .map(obj -> obj.optJSONObject("result"))
-                .map(obj -> obj.has("tweet") ? obj.optJSONObject("tweet") : obj)
-                .map(obj -> obj.optJSONObject("legacy"))
-                .orElse(null);
-    }
     // endregion
 
     // region entry
@@ -91,13 +76,25 @@ public final class TwiFucker {
                 .map(obj -> obj.has("promotedMetadata"))
                 .orElse(false) ||
                 Optional.ofNullable(json.optJSONObject("content"))
+                        .map(obj -> obj.has("tweetPromotedMetadata") || obj.has("promoted_metadata"))
+                        .orElse(false) ||
+                Optional.ofNullable(json.optJSONObject("content"))
                         .map(obj -> obj.optJSONObject("content"))
-                        .map(obj -> obj.has("tweetPromotedMetadata"))
+                        .map(obj -> obj.has("tweetPromotedMetadata") || obj.has("promoted_metadata"))
                         .orElse(false) ||
                 Optional.ofNullable(json.optJSONObject("item"))
                         .map(obj -> obj.optJSONObject("content"))
-                        .map(obj -> obj.has("tweetPromotedMetadata"))
+                        .map(obj -> obj.has("tweetPromotedMetadata") || obj.has("promoted_metadata"))
                         .orElse(false);
+    }
+
+    private boolean entryIsWhoToFollow(@NotNull JSONObject json) {
+        String entryId = json.optString("entryId", json.optString("entry_id"));
+
+        return entryId.startsWith("whoToFollow-") ||
+                entryId.startsWith("who-to-follow-") ||
+                entryId.startsWith("connect-module-") ||
+                entryId.startsWith("who-to-subscribe-");
     }
 
     @Nullable
@@ -111,7 +108,7 @@ public final class TwiFucker {
     }
 
     private boolean entryIsTweetDetailRelatedTweets(@NotNull JSONObject json) {
-        return json.optString("entryId").startsWith("tweetdetailrelatedtweets-");
+        return json.optString("entryId", json.optString("entry_id")).startsWith("tweetdetailrelatedtweets-");
     }
 
     @Nullable
@@ -166,13 +163,13 @@ public final class TwiFucker {
 
     // region entries
     private void entriesRemoveTimelineAds(@NotNull JSONArray jsonArray) {
-        List<Integer> removeIndex = new ArrayList<>();
+        List<Integer> entryRemoveIndex = new ArrayList<>();
         TwiFuckerUtils.INSTANCE.forEachIndexed(jsonArray, (entryIndex, entry) -> {
             Optional.ofNullable(entryGetTrends(entry)).ifPresent(this::trendRemoveAds);
 
             if (entryHasPromotedMetadata(entry)) {
                 Log.d("ReVanced", "Handle timeline ads " + entryIndex + " " + entry);
-                removeIndex.add(entryIndex);
+                entryRemoveIndex.add(entryIndex);
             }
 
             Optional.ofNullable(entryGetContentItems(entry)).ifPresent(contentItems -> {
@@ -181,7 +178,7 @@ public final class TwiFucker {
                     if (entryHasPromotedMetadata(item)) {
                         Log.d("ReVanced", "Handle timeline replies ads " + entryIndex + " " + entry);
                         if (contentItems.length() == 1) {
-                            removeIndex.add(entryIndex);
+                            entryRemoveIndex.add(entryIndex);
                         } else {
                             innerRemoveIndex.add(itemIndex);
                         }
@@ -191,8 +188,8 @@ public final class TwiFucker {
                 innerRemoveIndex.forEach(contentItems::remove);
             });
         });
-        Collections.reverse(removeIndex);
-        removeIndex.forEach(jsonArray::remove);
+        Collections.reverse(entryRemoveIndex);
+        entryRemoveIndex.forEach(jsonArray::remove);
     }
 
     private void entriesRemoveTweetDetailRelatedTweets(@NotNull JSONArray jsonArray) {
@@ -212,14 +209,6 @@ public final class TwiFucker {
         entriesRemoveTweetDetailRelatedTweets(jsonArray);
     }
 
-    private boolean entryIsWhoToFollow(@NotNull JSONObject json) {
-        String entryId = json.optString("entryId");
-        return entryId.startsWith("whoToFollow-") ||
-                entryId.startsWith("who-to-follow-") ||
-                entryId.startsWith("connect-module-") ||
-                entryId.startsWith("who-to-subscribe-");
-    }
-
     private boolean itemContainsPromotedUser(@NotNull JSONObject json) {
         return Optional.ofNullable(json.optJSONObject("item"))
                 .map(obj -> obj.optJSONObject("content"))
@@ -235,10 +224,10 @@ public final class TwiFucker {
     private void entriesRemoveWhoToFollow(@NotNull JSONArray jsonArray) {
         List<Integer> entryRemoveIndex = new ArrayList<>();
         TwiFuckerUtils.INSTANCE.forEachIndexed(jsonArray, (entryIndex, entry) -> {
-            if (!entryIsWhoToFollow(entry)) return;
-
-            Log.d("ReVanced", "Handle whoToFollow " + entryIndex + " " + entry);
-            entryRemoveIndex.add(entryIndex);
+            if (entryIsWhoToFollow(entry)) {
+                Log.d("ReVanced", "Handle whoToFollow " + entryIndex + " " + entry);
+                entryRemoveIndex.add(entryIndex);
+            }
 
             Optional.ofNullable(entryGetContentItems(entry)).ifPresent(items -> {
                 List<Integer> userRemoveIndex = new ArrayList<>();
