@@ -189,6 +189,10 @@ public final class app/revanced/patches/cricbuzz/ads/DisableAdsPatchKt {
 	public static final fun getHideAdsPatch ()Lapp/revanced/patcher/patch/Patch;
 }
 
+public final class app/revanced/patches/cricbuzz/privacy/RemoveThirdPartyPrivacyPatchKt {
+	public static final fun getRemoveThirdPartyPrivacyPatch ()Lapp/revanced/patcher/patch/Patch;
+}
+
 public final class app/revanced/patches/cricbuzz/misc/extension/ExtensionPatchKt {
 	public static final fun getSharedExtensionPatch ()Lapp/revanced/patcher/patch/Patch;
 }
