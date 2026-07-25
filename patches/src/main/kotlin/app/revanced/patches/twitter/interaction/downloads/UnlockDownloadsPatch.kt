@@ -15,56 +15,12 @@ val unlockDownloadsPatch = bytecodePatch(
 ) {
     compatibleWith(
         "com.twitter.android"(
-            "11.80.0-release.0",
             "12.8.0-release.0",
+            "12.10.0-release.0",
         )
     )
 
     apply {
-        fun CompositeMatch.patch(getRegisterAndIndex: CompositeMatch.() -> Pair<Int, Int>) {
-            val (index, register) = getRegisterAndIndex()
-            method.addInstruction(index, "const/4 v$register, 0x1")
-        }
-
-        // Allow downloads for non-premium users.
-        showDownloadVideoUpsellBottomSheetMethodMatch.patch {
-            val checkIndex = showDownloadVideoUpsellBottomSheetMethodMatch[0]
-            val register = method.getInstruction<OneRegisterInstruction>(checkIndex).registerA
-
-            checkIndex to register
-        }
-
-        // Force show the download menu item.
-        constructMediaOptionsSheetMethodMatch.patch {
-            val showDownloadButtonIndex = method.instructions.lastIndex - 1
-            val register = method.getInstruction<TwoRegisterInstruction>(showDownloadButtonIndex).registerA
-
-            showDownloadButtonIndex to register
-        }
-
-        // Make GIFs downloadable.
-        buildMediaOptionsSheetMethodMatch.let {
-            it.method.apply {
-                val checkMediaTypeIndex = it[0]
-                val checkMediaTypeInstruction = getInstruction<TwoRegisterInstruction>(checkMediaTypeIndex)
-
-                // Treat GIFs as videos.
-                addInstructionsWithLabels(
-                    checkMediaTypeIndex + 1,
-                    """
-                        const/4 v${checkMediaTypeInstruction.registerB}, 0x2 # GIF
-                        if-eq v${checkMediaTypeInstruction.registerA}, v${checkMediaTypeInstruction.registerB}, :video
-                    """,
-                    ExternalLabel("video", getInstruction(it[-1])),
-                )
-
-                // Remove media.isDownloadable check.
-                removeInstruction(
-                    instructions.first { it.opcode == Opcode.IGET_BOOLEAN }.location.index + 1,
-                )
-            }
-        }
-
         /**
          * Allow downloads for non-premium users.
          * Return early makes the method return true for all users.

@@ -11,6 +11,7 @@ val customNetworkInterceptor = bytecodePatch {
     compatibleWith(
         "com.twitter.android"(
             "12.8.0-release.0",
+            "12.10.0-release.0",
         )
     )
 

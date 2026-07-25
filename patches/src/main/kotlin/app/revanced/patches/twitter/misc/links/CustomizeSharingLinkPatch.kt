@@ -54,6 +54,7 @@ val customizeSharingLinkPatch = bytecodePatch(
         "com.twitter.android"(
             "11.80.0-release.0",
             "12.8.0-release.0",
+            "12.10.0-release.0",
         ),
     )
 
