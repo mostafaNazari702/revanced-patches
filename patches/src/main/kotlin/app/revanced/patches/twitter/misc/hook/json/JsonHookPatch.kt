@@ -28,7 +28,7 @@ fun BytecodePatchContext.addJsonHook(
         addIndex + 1,
         """
             sget-object v1, ${jsonHook.descriptor}->INSTANCE:${jsonHook.descriptor}
-            invoke-interface {v0, v1}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+            invoke-interface { v0, v1 }, Ljava/util/List;->add(Ljava/lang/Object;)Z
         """,
     )
 

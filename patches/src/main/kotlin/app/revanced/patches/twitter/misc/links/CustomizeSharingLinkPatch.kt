@@ -67,7 +67,7 @@ val customizeSharingLinkPatch = bytecodePatch(
     val domainName by domainNameOption()
 
     apply {
-        // Replace the boolean in the isReturnUsernameEnabled helper method.
+        // Replace the isReturnUsernameEnabled in the link sharing extension methods.
         returnUsernameHelperMethod.returnEarly(returnUsername!!)
 
         // Replace the domain name in the link sharing extension methods.

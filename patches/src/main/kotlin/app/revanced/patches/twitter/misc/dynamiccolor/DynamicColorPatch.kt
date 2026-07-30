@@ -26,7 +26,7 @@ private val dynamicColorBytecodePatch = bytecodePatch {
         designTokenMethodMatch.method.addInstructions(
             designTokenMethodMatch[0] + 1,
             """
-                invoke-static {v0, v1}, $EXTENSION_CLASS_DESCRIPTOR->getDynamicColor(J)J
+                invoke-static { v0, v1 }, $EXTENSION_CLASS_DESCRIPTOR->getDynamicColor(J)J
                 move-result-wide v0
             """
         )

@@ -1,12 +1,9 @@
 package app.revanced.patches.twitter.interaction.downloads
 
-import app.revanced.patcher.CompositeMatch
 import app.revanced.patcher.extensions.*
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.util.returnEarly
-import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 
 @Suppress("unused")
 val unlockDownloadsPatch = bytecodePatch(
@@ -29,7 +26,7 @@ val unlockDownloadsPatch = bytecodePatch(
          * X has two identical methods, one without "legacy" and one with "legacy".
          * Don't know what legacy actually does, but it's patched anyway.
          */
-        val subscriptionsFeaturesDefiningClass = subscriptionsFeaturesDefiningClassFinderHelperMethod.definingClass.substringBefore("$") + ";"
+        val subscriptionsFeaturesDefiningClass = getSubscriptionsFeaturesCanDownloadVideoMethodMatch.definingClass.substringBefore("$") + ";"
         subscriptionsFeaturesCanDownloadVideoMethodMatch(subscriptionsFeaturesDefiningClass, false).method.returnEarly(true)
         subscriptionsFeaturesCanDownloadVideoMethodMatch(subscriptionsFeaturesDefiningClass, true).method.returnEarly(true)
 
@@ -37,8 +34,8 @@ val unlockDownloadsPatch = bytecodePatch(
         handleMediaGalleryDownloadMethodMatch(subscriptionsFeaturesDefiningClass).let {
             it.method.apply {
                 listOf(
-                    0 to false, // Don't fall back to offline video
-                    2 to true, // Make user can download video
+                    0 to false, // Don't fall back to offline video.
+                    2 to true, // Make user can download video.
                 ).forEach { (index, boolean) ->
                     val canUserDownloadVideoIndex = it[index] + 1
                     val canUserDownloadVideoRegister = getInstruction<OneRegisterInstruction>(canUserDownloadVideoIndex).registerA
@@ -48,15 +45,15 @@ val unlockDownloadsPatch = bytecodePatch(
             }
         }
 
-        // Download action for long-press download button
+        // Download action for long-press download button.
         handlePostMediaActionMethodMatch(subscriptionsFeaturesDefiningClass).let {
             it.method.apply {
-                // Create download button for GIF
+                // Create download button for GIF.
                 val isDownloadableIndex = it[8] + 1
                 val isDownloadableRegister = getInstruction<OneRegisterInstruction>(isDownloadableIndex).registerA
                 replaceInstruction(isDownloadableIndex, "const/4 v$isDownloadableRegister, 0x1")
 
-                // Replace the boolean that blocks non-premium users from download
+                // Replace the boolean that blocks non-premium users from download.
                 val canUserDownloadVideoIndex = it[-1] + 1
                 val canUserDownloadVideoRegister = getInstruction<OneRegisterInstruction>(canUserDownloadVideoIndex).registerA
                 replaceInstruction(canUserDownloadVideoIndex, "const/4 v$canUserDownloadVideoRegister, 0x1")
