@@ -21,7 +21,7 @@ internal val domainNameOption = stringOption(
     description = "The domain name to use when sharing links.",
     values = mapOf(
         "Default" to "x.com",
-        "fxtwitter.com" to "fxtwitter.com",
+        "FxTwitter" to "fxtwitter.com",
     ),
     required = true,
 ) {
