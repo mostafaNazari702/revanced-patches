@@ -98,7 +98,7 @@ internal fun BytecodePatchContext.handlePostMediaActionMethodMatch(subscriptions
                 true
             }
         ),
-        // Boolean for creating download button for GIF
+        // Boolean for creating download button for GIF.
         allOf(
           Opcode.INVOKE_VIRTUAL(),
             method { definingClass == mediaConfigGifDefiningClass }
