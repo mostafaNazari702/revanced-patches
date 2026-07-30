@@ -22,7 +22,7 @@ val customNetworkInterceptor = bytecodePatch {
             0,
             $$"""
                 new-instance v0, $$CUSTOM_NETWORK_INTERCEPTOR_CLASS_DESCRIPTOR
-                invoke-direct {v0}, $$CUSTOM_NETWORK_INTERCEPTOR_CLASS_DESCRIPTOR-><init>()V
+                invoke-direct { v0 }, $$CUSTOM_NETWORK_INTERCEPTOR_CLASS_DESCRIPTOR-><init>()V
                 invoke-virtual {p0, v0}, Lokhttp3/OkHttpClient$Builder;->addNetworkInterceptor(Lokhttp3/Interceptor;)Lokhttp3/OkHttpClient$Builder;
             """
         )
