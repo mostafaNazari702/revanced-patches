@@ -3,7 +3,6 @@ package app.revanced.patches.shared.misc.gms
 import app.revanced.com.android.tools.smali.dexlib2.mutable.MutableMethod
 import app.revanced.patcher.extensions.addInstruction
 import app.revanced.patcher.extensions.getInstruction
-import app.revanced.patcher.extensions.methodReference
 import app.revanced.patcher.extensions.replaceInstruction
 import app.revanced.patcher.extensions.string
 import app.revanced.patcher.patch.BytecodePatchBuilder
@@ -168,13 +167,11 @@ fun gmsCoreSupportPatch(
         }
 
         // GNP registration targets must use the original package name.
-        gnpRegistrationTargetMethod?.apply {
-            val getPackageNameResultIndex = indexOfFirstInstructionOrThrow {
-                methodReference?.toString() == "Landroid/content/Context;->getPackageName()Ljava/lang/String;"
-            } + 1
-            val register = getInstruction<OneRegisterInstruction>(getPackageNameResultIndex).registerA
+        gnpRegistrationTargetMethodMatch.methodOrNull?.let {
+            val resultIndex = gnpRegistrationTargetMethodMatch[1]
+            val register = it.getInstruction<OneRegisterInstruction>(resultIndex).registerA
 
-            replaceInstruction(getPackageNameResultIndex, "const-string v$register, \"$fromPackageName\"")
+            it.replaceInstruction(resultIndex, "const-string v$register, \"$fromPackageName\"")
         }
 
         // Return these methods early to prevent the app from crashing.

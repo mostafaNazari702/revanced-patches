@@ -3,6 +3,7 @@ package app.revanced.patches.shared.misc.gms
 import app.revanced.patcher.*
 import app.revanced.patcher.patch.BytecodePatchContext
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 
 internal val BytecodePatchContext.googlePlayUtilityMethod by gettingFirstMethodDeclarativelyOrNull(
@@ -36,10 +37,18 @@ internal val BytecodePatchContext.serviceCheckMethod by gettingFirstMethodDeclar
     parameterTypes("L", "I")
 }
 
-internal val BytecodePatchContext.gnpRegistrationTargetMethod by gettingFirstMethodDeclarativelyOrNull(
+internal val BytecodePatchContext.gnpRegistrationTargetMethodMatch by composingFirstMethod(
     "Failed to get android ID.",
     "Exception reading GServices key.",
-)
+) {
+    instructions(
+        allOf(
+            Opcode.INVOKE_VIRTUAL(),
+            method { toString() == "Landroid/content/Context;->getPackageName()Ljava/lang/String;" },
+        ),
+        Opcode.MOVE_RESULT_OBJECT(),
+    )
+}
 
 internal val BytecodePatchContext.getGmsCoreVendorGroupIdMethod by gettingFirstMethodDeclaratively {
     name("getGmsCoreVendorGroupId")
