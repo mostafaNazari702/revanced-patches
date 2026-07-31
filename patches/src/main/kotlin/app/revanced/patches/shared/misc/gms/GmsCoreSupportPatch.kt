@@ -248,10 +248,10 @@ fun gmsCoreSupportResourcePatch(
 
             document.getElementsByTagName("uses-permission").asSequence().forEach { node ->
                 node.attributes.getNamedItem("android:name").apply {
-                    if (textContent in GMS_PERMISSIONS) {
-                        textContent = textContent.replace("com.google", gmsCoreVendorGroupId)
-                    } else if (textContent in APP_PERMISSIONS) {
-                        textContent = textContent.prefixOrReplace(fromPackageName, toPackageName)
+                    textContent = when {
+                        textContent in GMS_PERMISSIONS -> textContent.replace("com.google", gmsCoreVendorGroupId)
+                        textContent in APP_PERMISSIONS -> textContent.prefixOrReplace(fromPackageName, toPackageName)
+                        else -> return@forEach
                     }
                 }
             }
