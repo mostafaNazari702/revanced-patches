@@ -167,11 +167,12 @@ fun gmsCoreSupportPatch(
         }
 
         // GNP registration targets must use the original package name.
-        gnpRegistrationTargetMethodMatch.methodOrNull?.let {
-            val resultIndex = gnpRegistrationTargetMethodMatch[1]
-            val register = it.getInstruction<OneRegisterInstruction>(resultIndex).registerA
+        gnpRegistrationTargetMethodMatch.let {
+            val method = it.method
+            val resultIndex = it[1]
+            val register = method.getInstruction<OneRegisterInstruction>(resultIndex).registerA
 
-            it.replaceInstruction(resultIndex, "const-string v$register, \"$fromPackageName\"")
+            method.replaceInstruction(resultIndex, "const-string v$register, \"$fromPackageName\"")
         }
 
         // Return these methods early to prevent the app from crashing.
