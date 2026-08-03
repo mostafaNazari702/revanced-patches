@@ -13,8 +13,13 @@ val hideAdsPatch = bytecodePatch("Hide ads") {
 }
 
 @Suppress("unused")
-val hideAdsPatchNew = bytecodePatch("Hide ads (new)") {
-    compatibleWith("jp.pxv.android"("6.188.0"))
+val hideAdsPatchNew = bytecodePatch("Hide ads") {
+    compatibleWith(
+        "jp.pxv.android"(
+            "6.188.0",
+            "6.191.1"
+        ),
+    )
 
     apply {
         shouldShowAdsMethodNew.returnEarly(false)
