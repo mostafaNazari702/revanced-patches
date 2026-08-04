@@ -26,12 +26,12 @@ val unlockDownloadsPatch = bytecodePatch(
          * X has two identical methods, one without "legacy" and one with "legacy".
          * Don't know what legacy actually does, but it's patched anyway.
          */
-        val subscriptionsFeaturesDefiningClass = getSubscriptionsFeaturesCanDownloadVideoMethodMatch.definingClass.substringBefore("$") + ";"
-        subscriptionsFeaturesCanDownloadVideoMethodMatch(subscriptionsFeaturesDefiningClass, false).method.returnEarly(true)
-        subscriptionsFeaturesCanDownloadVideoMethodMatch(subscriptionsFeaturesDefiningClass, true).method.returnEarly(true)
+        val subscriptionsFeaturesDefiningClass = subscriptionsFeaturesMethodMatch.definingClass.substringBefore("$") + ";"
+        getCanDownloadVideoMethodMatch(subscriptionsFeaturesDefiningClass, false).method.returnEarly(true)
+        getCanDownloadVideoMethodMatch(subscriptionsFeaturesDefiningClass, true).method.returnEarly(true)
 
         // Some media videos have different download button that directly uses subscriptionsFeatures.
-        handleMediaGalleryDownloadMethodMatch(subscriptionsFeaturesDefiningClass).let {
+        getMediaGalleryDownloadMethodMatch(subscriptionsFeaturesDefiningClass).let {
             it.method.apply {
                 listOf(
                     0 to false, // Don't fall back to offline video.
@@ -46,7 +46,7 @@ val unlockDownloadsPatch = bytecodePatch(
         }
 
         // Download action for long-press download button.
-        handlePostMediaActionMethodMatch(subscriptionsFeaturesDefiningClass).let {
+        getPostMediaActionMethodMatch(subscriptionsFeaturesDefiningClass).let {
             it.method.apply {
                 // Create download button for GIF.
                 val isDownloadableIndex = it[8] + 1

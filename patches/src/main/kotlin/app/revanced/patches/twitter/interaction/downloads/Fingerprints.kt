@@ -5,7 +5,7 @@ import app.revanced.patcher.patch.BytecodePatchContext
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
-internal val BytecodePatchContext.getSubscriptionsFeaturesCanDownloadVideoMethodMatch by gettingFirstImmutableMethodDeclaratively {
+internal val BytecodePatchContext.subscriptionsFeaturesMethodMatch by gettingFirstImmutableMethodDeclaratively {
     accessFlags(AccessFlags.PUBLIC)
     parameterTypes()
     returnType("Ljava/lang/String;")
@@ -17,7 +17,7 @@ internal val BytecodePatchContext.getSubscriptionsFeaturesCanDownloadVideoMethod
     )
 }
 
-internal fun BytecodePatchContext.subscriptionsFeaturesCanDownloadVideoMethodMatch(subscriptionsFeaturesDefiningClass: String, legacy: Boolean) = firstMethodComposite {
+internal fun BytecodePatchContext.getCanDownloadVideoMethodMatch(subscriptionsFeaturesDefiningClass: String, legacy: Boolean) = firstMethodComposite {
     accessFlags(AccessFlags.PUBLIC, AccessFlags.FINAL)
     parameterTypes()
     returnType("Z")
@@ -41,7 +41,7 @@ internal fun BytecodePatchContext.subscriptionsFeaturesCanDownloadVideoMethodMat
     )
 }
 
-internal fun BytecodePatchContext.handleMediaGalleryDownloadMethodMatch(subscriptionsFeaturesDefiningClass: String) = firstMethodComposite {
+internal fun BytecodePatchContext.getMediaGalleryDownloadMethodMatch(subscriptionsFeaturesDefiningClass: String) = firstMethodComposite {
     accessFlags(AccessFlags.PUBLIC, AccessFlags.FINAL)
     returnType("V")
     instructions(
@@ -59,7 +59,7 @@ internal fun BytecodePatchContext.handleMediaGalleryDownloadMethodMatch(subscrip
     )
 }
 
-internal fun BytecodePatchContext.handlePostMediaActionMethodMatch(subscriptionsFeaturesDefiningClass: String) = firstMethodComposite {
+internal fun BytecodePatchContext.getPostMediaActionMethodMatch(subscriptionsFeaturesDefiningClass: String) = firstMethodComposite {
     var mediaConfigGifDefiningClass = ""
     accessFlags(AccessFlags.PUBLIC, AccessFlags.FINAL)
     name("invoke")
