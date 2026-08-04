@@ -7,14 +7,6 @@ import app.revanced.util.using
 
 internal val BytecodePatchContext.designTokenMethodMatch by getting {
     firstMethodComposite {
-        instructions(
-            literal(4280130544L)
-        )
+        instructions(literal(4280130544L))
     }
-} using {
-    firstImmutableMethodDeclaratively("StaticColor") {
-        instructions(
-            string("StaticColor", String::contains)
-        )
-    }
-}
+} using { firstImmutableMethod("StaticColor") }
