@@ -42,7 +42,7 @@ internal val BytecodePatchContext.gnpRegistrationTargetMethodMatch by composingF
     "Exception reading GServices key.",
 ) {
     instructions(
-        method { toString() == "Landroid/content/Context;->getPackageName()Ljava/lang/String;" },
+        method("getPackageName")
         after(Opcode.MOVE_RESULT_OBJECT()),
     )
 }
