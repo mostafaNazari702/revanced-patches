@@ -42,7 +42,7 @@ internal val BytecodePatchContext.gnpRegistrationTargetMethodMatch by composingF
     "Exception reading GServices key.",
 ) {
     instructions(
-        method("getPackageName")
+        method("getPackageName"),
         after(Opcode.MOVE_RESULT_OBJECT()),
     )
 }
