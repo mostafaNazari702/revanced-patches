@@ -94,11 +94,7 @@ val unlockOriginPatch =
 
             // 6. Intercept BraveOriginPreferences.onPreferenceChange to spoof purchase state before Mojo IPC.
             braveOriginPreferencesOnPreferenceChangeMethod.apply {
-                val invokeInstructionIndex =
-                    method.indexOfFirstInstructionOrThrow {
-                        opcode == Opcode.INVOKE_INTERFACE || opcode == Opcode.INVOKE_INTERFACE_RANGE ||
-                            opcode == Opcode.INVOKE_VIRTUAL || opcode == Opcode.INVOKE_VIRTUAL_RANGE
-                    }
+                val invokeInstructionIndex = method.getOriginMojoCallInstructionIndex()
                 val invokeInstruction = method.getInstruction(invokeInstructionIndex)
                 val (registerC, registerD, registerE) =
                     when (invokeInstruction) {

@@ -7,8 +7,11 @@ import app.revanced.patcher.opcodes
 import app.revanced.patcher.parameterTypes
 import app.revanced.patcher.patch.BytecodePatchContext
 import app.revanced.patcher.returnType
+import app.revanced.patcher.extensions.methodReference
+import app.revanced.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal val BytecodePatchContext.hasOriginCachedMethod by gettingFirstMethodDeclaratively("brave_origin_credential_summary_cached") {
@@ -101,7 +104,18 @@ internal fun ClassDef.getAppRestrictionsProviderOnRestrictionsReceivedMethodMatc
 
 internal val BytecodePatchContext.braveOriginPreferencesOnPreferenceChangeMethod by composingFirstMethod("BraveWalletDisabled") {
     definingClass("Lorg/chromium/chrome/browser/settings/BraveOriginPreferences;")
+    returnType("Z")
+    parameterTypes("Landroidx/preference/Preference;", "Ljava/lang/Object;")
 }
+
+internal fun Method.getOriginMojoCallInstructionIndex() =
+    indexOfFirstInstructionOrThrow {
+        (opcode == Opcode.INVOKE_INTERFACE || opcode == Opcode.INVOKE_INTERFACE_RANGE ||
+            opcode == Opcode.INVOKE_VIRTUAL || opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
+            methodReference?.parameterTypes?.size == 3 &&
+            methodReference?.parameterTypes?.get(0)?.toString() == "Ljava/lang/String;" &&
+            methodReference?.parameterTypes?.get(1)?.toString() == "Z"
+    }
 
 internal val BytecodePatchContext.showOriginSettingsForRestartMethod by gettingFirstMethodDeclaratively {
     definingClass("Lorg/chromium/chrome/browser/brave_origin/BraveOriginSettingsLauncherHelper;")
