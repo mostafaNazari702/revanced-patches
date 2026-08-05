@@ -2,8 +2,7 @@ package app.revanced.patches.brave.premium
 
 import app.revanced.patcher.*
 import app.revanced.patcher.firstClassDef
-import app.revanced.patcher.firstMethod
-import app.revanced.patcher.firstMethodDeclaratively
+import app.revanced.patcher.gettingFirstMethodDeclaratively
 import app.revanced.patcher.opcodes
 import app.revanced.patcher.parameterTypes
 import app.revanced.patcher.patch.BytecodePatchContext
@@ -12,7 +11,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-internal fun BytecodePatchContext.getHasOriginCachedMethod() = firstMethodDeclaratively("brave_origin_credential_summary_cached") {
+internal val BytecodePatchContext.hasOriginCachedMethod by gettingFirstMethodDeclaratively("brave_origin_credential_summary_cached") {
     returnType("Z")
 }
 
@@ -28,24 +27,30 @@ internal val BytecodePatchContext.onCreatePreferencesMethod by composingFirstMet
     )
 }
 
-internal fun BytecodePatchContext.getIsOriginSubscriptionActiveMethod() = firstMethodDeclaratively(
+internal val BytecodePatchContext.isOriginSubscriptionActiveMethod by gettingFirstMethodDeclaratively(
     "brave.origin.subscription_active_android",
 ) {
     returnType("Z")
 }
 
-internal fun BytecodePatchContext.getIsFetchingCredentialsMethod() = firstMethodDeclaratively("brave.origin.order_id_android") {
+internal val BytecodePatchContext.isFetchingCredentialsMethod by gettingFirstMethodDeclaratively("brave.origin.order_id_android") {
     returnType("Z")
 }
 
-internal fun BytecodePatchContext.getRequestCredentialSummaryMethod() = firstMethodDeclaratively(
+internal val BytecodePatchContext.requestCredentialSummaryMethod by gettingFirstMethodDeclaratively(
     "requestCredentialSummary profile is null",
 )
 
-internal fun BytecodePatchContext.getBraveLocalStateGetMethod() = firstMethodDeclaratively {
+internal val BytecodePatchContext.braveLocalStateGetMethod by gettingFirstMethodDeclaratively {
     definingClass("Lorg/chromium/chrome/browser/prefs/LocalStatePrefs;")
     returnType("Lorg/chromium/components/prefs/PrefService;")
     parameterTypes()
+}
+
+internal val BytecodePatchContext.prefServiceSetBooleanMethod by gettingFirstMethodDeclaratively {
+    definingClass("Lorg/chromium/components/prefs/PrefService;")
+    returnType("V")
+    parameterTypes("Ljava/lang/String;", "Z")
 }
 
 internal fun BytecodePatchContext.getSettingsPromoCardPreferenceClassDef() =
@@ -70,7 +75,7 @@ internal fun ClassDef.getPromoBindMethodMatch() =
         )
     }
 
-internal fun BytecodePatchContext.getAppRestrictionsMethod() = firstMethodDeclaratively("cr_AppResProvider") {
+internal val BytecodePatchContext.appRestrictionsMethod by gettingFirstMethodDeclaratively("cr_AppResProvider") {
     returnType("Landroid/os/Bundle;")
     parameterTypes("Landroid/os/UserManager;", "Ljava/lang/String;")
 }
@@ -94,13 +99,11 @@ internal fun ClassDef.getAppRestrictionsProviderOnRestrictionsReceivedMethodMatc
     )
 }
 
-internal fun BytecodePatchContext.getBraveOriginPreferencesOnPreferenceChangeMethod() = firstMethodDeclaratively {
+internal val BytecodePatchContext.braveOriginPreferencesOnPreferenceChangeMethod by composingFirstMethod("BraveWalletDisabled") {
     definingClass("Lorg/chromium/chrome/browser/settings/BraveOriginPreferences;")
-    returnType("Z")
-    parameterTypes("Landroidx/preference/Preference;", "Ljava/lang/Object;")
 }
 
-internal fun BytecodePatchContext.getShowOriginSettingsForRestartMethod() = firstMethodDeclaratively {
+internal val BytecodePatchContext.showOriginSettingsForRestartMethod by gettingFirstMethodDeclaratively {
     definingClass("Lorg/chromium/chrome/browser/brave_origin/BraveOriginSettingsLauncherHelper;")
     returnType("V")
     parameterTypes()

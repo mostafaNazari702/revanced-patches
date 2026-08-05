@@ -4,7 +4,6 @@ import app.revanced.patcher.classDef
 import app.revanced.patcher.extensions.*
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.util.cloneMutable
-import app.revanced.util.indexOfFirstInstruction
 import app.revanced.util.indexOfFirstInstructionOrThrow
 import app.revanced.util.returnEarly
 import com.android.tools.smali.dexlib2.Opcode
@@ -21,24 +20,16 @@ val unlockOriginPatch =
         compatibleWith("com.brave.browser")
 
         apply {
-            // Find setBoolean method name dynamically in PrefService
-            val prefServiceClass = classDefs.first { it.type == "Lorg/chromium/components/prefs/PrefService;" }
-            val setBooleanMethod = prefServiceClass.methods.first { method ->
-                method.returnType == "V" &&
-                    method.parameterTypes.size == 2 &&
-                    method.parameterTypes[0].toString() == "Ljava/lang/String;" &&
-                    method.parameterTypes[1].toString() == "Z"
-            }
-            val setBooleanMethodName = setBooleanMethod.name
+            val setBooleanMethodName = prefServiceSetBooleanMethod.name
 
             // 1. Force cached credential summary to true.
-            getHasOriginCachedMethod().returnEarly(true)
+            hasOriginCachedMethod.returnEarly(true)
 
             // 2. Bypass "fetching credentials" infinite spinner.
-            getIsFetchingCredentialsMethod().returnEarly(false)
+            isFetchingCredentialsMethod.returnEarly(false)
 
             // 3. Spoof PrefService to make C++ engine believe purchase is fully validated.
-            val isOriginSubscriptionActiveMethod = getIsOriginSubscriptionActiveMethod()
+            val isOriginSubscriptionActiveMethod = isOriginSubscriptionActiveMethod
             val factoryMethodIndex =
                 isOriginSubscriptionActiveMethod.indexOfFirstInstructionOrThrow {
                     opcode == Opcode.INVOKE_STATIC &&
@@ -65,7 +56,7 @@ val unlockOriginPatch =
                         const/4 v0, 0x1
                         invoke-virtual { v2, v1, v0 }, Lorg/chromium/components/prefs/PrefService;->$setBooleanMethodName(Ljava/lang/String;Z)V
                         
-                        invoke-static {}, ${getBraveLocalStateGetMethod()}
+                        invoke-static {}, $braveLocalStateGetMethod
                         move-result-object v2
                         
                         const-string v1, "brave.origin.purchase_validated"
@@ -88,7 +79,7 @@ val unlockOriginPatch =
             }
 
             // 5. Force requestCredentialSummary to return true so the UI asks C++ for policy values.
-            getRequestCredentialSummaryMethod().addInstructions(
+            requestCredentialSummaryMethod.addInstructions(
                 0,
                 """
                     if-eqz p1, :cond_end
@@ -102,60 +93,47 @@ val unlockOriginPatch =
             )
 
             // 6. Intercept BraveOriginPreferences.onPreferenceChange to spoof purchase state before Mojo IPC.
-            getBraveOriginPreferencesOnPreferenceChangeMethod().apply {
-                val invokeDirectIndex =
-                    indexOfFirstInstruction {
-                        opcode == Opcode.INVOKE_DIRECT &&
-                            methodReference?.definingClass?.startsWith(
-                                "Lorg/chromium/chrome/browser/settings/BraveOriginPreferences$$",
-                            ) == true
+            braveOriginPreferencesOnPreferenceChangeMethod.apply {
+                val invokeInstructionIndex =
+                    method.indexOfFirstInstructionOrThrow {
+                        opcode == Opcode.INVOKE_INTERFACE || opcode == Opcode.INVOKE_INTERFACE_RANGE ||
+                            opcode == Opcode.INVOKE_VIRTUAL || opcode == Opcode.INVOKE_VIRTUAL_RANGE
                     }
-
-                if (invokeDirectIndex != -1) {
-                    val invokeInterfaceIndex =
-                        indexOfFirstInstruction(invokeDirectIndex + 1) {
-                            opcode == Opcode.INVOKE_INTERFACE || opcode == Opcode.INVOKE_INTERFACE_RANGE
+                val invokeInstruction = method.getInstruction(invokeInstructionIndex)
+                val (registerC, registerD, registerE) =
+                    when (invokeInstruction) {
+                        is FiveRegisterInstruction -> {
+                            Triple(
+                                invokeInstruction.registerC,
+                                invokeInstruction.registerD,
+                                invokeInstruction.registerE,
+                            )
                         }
 
-                    if (invokeInterfaceIndex != -1) {
-                        val invokeInterfaceInstruction =
-                            getInstruction(invokeInterfaceIndex)
-                        val (registerC, registerD, registerE) =
-                            when (invokeInterfaceInstruction) {
-                                is FiveRegisterInstruction -> {
-                                    Triple(
-                                        invokeInterfaceInstruction.registerC,
-                                        invokeInterfaceInstruction.registerD,
-                                        invokeInterfaceInstruction.registerE,
-                                    )
-                                }
+                        is RegisterRangeInstruction -> {
+                            Triple(
+                                invokeInstruction.startRegister,
+                                invokeInstruction.startRegister + 1,
+                                invokeInstruction.startRegister + 2,
+                            )
+                        }
 
-                                is RegisterRangeInstruction -> {
-                                    Triple(
-                                        invokeInterfaceInstruction.startRegister,
-                                        invokeInterfaceInstruction.startRegister + 1,
-                                        invokeInterfaceInstruction.startRegister + 2,
-                                    )
-                                }
-
-                                else -> error("Unknown instruction format for invoke-interface")
-                            }
-
-                        addInstructions(
-                            invokeInterfaceIndex + 1,
-                            """
-                                invoke-static {}, ${getBraveLocalStateGetMethod()}
-                                move-result-object v$registerC
-                                const-string v$registerD, "brave.origin.purchase_validated"
-                                const/4 v$registerE, 1
-                                invoke-virtual { v$registerC, v$registerD, v$registerE }, Lorg/chromium/components/prefs/PrefService;->$setBooleanMethodName(Ljava/lang/String;Z)V
-                            """,
-                        )
+                        else -> error("Unknown instruction format for invoke instruction")
                     }
-                }
+
+                method.addInstructions(
+                    invokeInstructionIndex + 1,
+                    """
+                        invoke-static {}, $braveLocalStateGetMethod
+                        move-result-object v$registerC
+                        const-string v$registerD, "brave.origin.purchase_validated"
+                        const/4 v$registerE, 1
+                        invoke-virtual { v$registerC, v$registerD, v$registerE }, Lorg/chromium/components/prefs/PrefService;->$setBooleanMethodName(Ljava/lang/String;Z)V
+                    """,
+                )
             }
 
             // 7. Disable showOriginSettingsForRestart to prevent settings page from auto-opening on startup.
-            getShowOriginSettingsForRestartMethod().returnEarly()
+            showOriginSettingsForRestartMethod.returnEarly()
         }
     }

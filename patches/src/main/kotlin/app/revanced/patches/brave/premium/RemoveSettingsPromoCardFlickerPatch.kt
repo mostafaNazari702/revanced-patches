@@ -21,20 +21,19 @@ val removeSettingsPromoCardFlickerPatch =
             // Fix the 500ms flicker for SettingsPromoCardPreference (Sign in to sync banner).
             val promoCardClassDef = classDefs.getOrReplaceMutable(getSettingsPromoCardPreferenceClassDef())
 
+            val promoBindMatch = promoCardClassDef.getPromoBindMethodMatch()
+            val setVisibleIndex = promoBindMatch[0]
+            val setVisibleMethodName = promoBindMatch.method
+                .getInstruction<ReferenceInstruction>(setVisibleIndex)
+                .methodReference!!
+                .name
+
             promoCardClassDef.firstMethod(promoCardClassDef.getConstructorMethod()).apply {
                 addInstructions(
                     1,
                     """
                         const/4 p1, 0x0
-                        invoke-virtual { p0, p1 }, Landroidx/preference/Preference;->${
-                            promoCardClassDef.getPromoBindMethodMatch().let { match ->
-                                val setVisibleIndex = match[0]
-                                match.method
-                                    .getInstruction<ReferenceInstruction>(setVisibleIndex)
-                                    .methodReference!!
-                                    .name
-                            }
-                        }(Z)V
+                        invoke-virtual { p0, p1 }, Landroidx/preference/Preference;->$setVisibleMethodName(Z)V
                     """,
                 )
             }
