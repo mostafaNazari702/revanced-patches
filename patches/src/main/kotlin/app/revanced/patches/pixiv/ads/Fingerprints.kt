@@ -12,13 +12,6 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
 internal val BytecodePatchContext.shouldShowAdsMethod by gettingFirstMethodDeclaratively {
-    definingClass("AdUtils;")
-    name("shouldShowAds")
-    accessFlags(AccessFlags.PUBLIC, AccessFlags.FINAL)
-    returnType("Z")
-}
-
-internal val BytecodePatchContext.shouldShowAdsMethodNew by gettingFirstMethodDeclaratively {
     accessFlags(AccessFlags.PUBLIC, AccessFlags.FINAL)
     returnType("Z")
     parameterTypes()
