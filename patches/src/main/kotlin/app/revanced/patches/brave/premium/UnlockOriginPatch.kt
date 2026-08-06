@@ -33,14 +33,14 @@ val unlockOriginPatch =
             val factoryMethodIndex =
                 isOriginSubscriptionActiveMethod.indexOfFirstInstructionOrThrow {
                     opcode == Opcode.INVOKE_STATIC &&
-                        methodReference?.returnType == "Lorg/chromium/components/prefs/PrefService;"
+                        methodReference!!.returnType == "Lorg/chromium/components/prefs/PrefService;"
                 }
             val factoryMethodReference =
                 isOriginSubscriptionActiveMethod.getInstruction(factoryMethodIndex).methodReference!!
 
-            val originClassDef = classDefs.getOrReplaceMutable(isOriginSubscriptionActiveMethod.classDef)
+            val originClassDef = isOriginSubscriptionActiveMethod.classDef
 
-            isOriginSubscriptionActiveMethod.cloneMutable(additionalRegisters = 4).apply {
+            val clonedMethod = isOriginSubscriptionActiveMethod.cloneMutable(additionalRegisters = 4).apply {
                 addInstructions(
                     0,
                     """
@@ -66,16 +66,16 @@ val unlockOriginPatch =
                         return v0
                     """,
                 )
-            }.let {
-                originClassDef.methods -= isOriginSubscriptionActiveMethod
-                originClassDef.methods += it
             }
+            originClassDef.methods.remove(isOriginSubscriptionActiveMethod)
+            originClassDef.methods.add(clonedMethod)
 
             // 4. Bypass infinite loading spinner in the UI directly.
-            onCreatePreferencesMethod.apply {
-                val moveResultRegister = method.getInstruction<OneRegisterInstruction>(this[5]).registerA
+            onCreatePreferencesMethod.let { match ->
+                val moveResultIndex = match[5]
+                val moveResultRegister = match.method.getInstruction<OneRegisterInstruction>(moveResultIndex).registerA
 
-                method.replaceInstruction(this[5], "const/4 v$moveResultRegister, 0x0")
+                match.method.replaceInstruction(moveResultIndex, "const/4 v$moveResultRegister, 0x0")
             }
 
             // 5. Force requestCredentialSummary to return true so the UI asks C++ for policy values.
@@ -96,26 +96,19 @@ val unlockOriginPatch =
             braveOriginPreferencesOnPreferenceChangeMethod.apply {
                 val invokeInstructionIndex = method.getOriginMojoCallInstructionIndex()
                 val invokeInstruction = method.getInstruction(invokeInstructionIndex)
-                val (registerC, registerD, registerE) =
-                    when (invokeInstruction) {
-                        is FiveRegisterInstruction -> {
-                            Triple(
-                                invokeInstruction.registerC,
-                                invokeInstruction.registerD,
-                                invokeInstruction.registerE,
-                            )
-                        }
-
-                        is RegisterRangeInstruction -> {
-                            Triple(
-                                invokeInstruction.startRegister,
-                                invokeInstruction.startRegister + 1,
-                                invokeInstruction.startRegister + 2,
-                            )
-                        }
-
-                        else -> error("Unknown instruction format for invoke instruction")
-                    }
+                val (registerC, registerD, registerE) = when (invokeInstruction) {
+                    is FiveRegisterInstruction -> Triple(
+                        invokeInstruction.registerC,
+                        invokeInstruction.registerD,
+                        invokeInstruction.registerE,
+                    )
+                    is RegisterRangeInstruction -> Triple(
+                        invokeInstruction.startRegister,
+                        invokeInstruction.startRegister + 1,
+                        invokeInstruction.startRegister + 2,
+                    )
+                    else -> error("Unknown instruction format for invoke instruction: $invokeInstruction")
+                }
 
                 method.addInstructions(
                     invokeInstructionIndex + 1,

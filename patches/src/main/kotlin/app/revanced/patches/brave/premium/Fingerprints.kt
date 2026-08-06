@@ -1,13 +1,8 @@
 package app.revanced.patches.brave.premium
 
 import app.revanced.patcher.*
-import app.revanced.patcher.firstClassDef
-import app.revanced.patcher.gettingFirstMethodDeclaratively
-import app.revanced.patcher.opcodes
-import app.revanced.patcher.parameterTypes
-import app.revanced.patcher.patch.BytecodePatchContext
-import app.revanced.patcher.returnType
 import app.revanced.patcher.extensions.methodReference
+import app.revanced.patcher.patch.BytecodePatchContext
 import app.revanced.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -30,9 +25,7 @@ internal val BytecodePatchContext.onCreatePreferencesMethod by composingFirstMet
     )
 }
 
-internal val BytecodePatchContext.isOriginSubscriptionActiveMethod by gettingFirstMethodDeclaratively(
-    "brave.origin.subscription_active_android",
-) {
+internal val BytecodePatchContext.isOriginSubscriptionActiveMethod by gettingFirstMethodDeclaratively("brave.origin.subscription_active_android") {
     returnType("Z")
 }
 
@@ -40,9 +33,7 @@ internal val BytecodePatchContext.isFetchingCredentialsMethod by gettingFirstMet
     returnType("Z")
 }
 
-internal val BytecodePatchContext.requestCredentialSummaryMethod by gettingFirstMethodDeclaratively(
-    "requestCredentialSummary profile is null",
-)
+internal val BytecodePatchContext.requestCredentialSummaryMethod by gettingFirstMethodDeclaratively("requestCredentialSummary profile is null")
 
 internal val BytecodePatchContext.braveLocalStateGetMethod by gettingFirstMethodDeclaratively {
     definingClass("Lorg/chromium/chrome/browser/prefs/LocalStatePrefs;")
@@ -56,29 +47,7 @@ internal val BytecodePatchContext.prefServiceSetBooleanMethod by gettingFirstMet
     parameterTypes("Ljava/lang/String;", "Z")
 }
 
-internal fun BytecodePatchContext.getSettingsPromoCardPreferenceClassDef() =
-    firstClassDef("Lorg/chromium/chrome/browser/ui/settings_promo_card/SettingsPromoCardPreference;")
-
-internal fun ClassDef.getConstructorMethod() =
-    methods.first { it.name == "<init>" }
-
-internal fun ClassDef.getPromoBindMethodMatch() =
-    firstMethodComposite {
-        returnType("V")
-        parameterTypes("L")
-        instructions(
-            allOf(
-                Opcode.INVOKE_VIRTUAL(),
-                method {
-                    definingClass == "Landroidx/preference/Preference;" &&
-                        returnType == "V" &&
-                        parameterTypes.size == 1 && parameterTypes[0] == "Z"
-                },
-            ),
-        )
-    }
-
-internal val BytecodePatchContext.appRestrictionsMethod by gettingFirstMethodDeclaratively("cr_AppResProvider") {
+internal val BytecodePatchContext.appRestrictionsMethod by gettingFirstImmutableMethodDeclaratively("cr_AppResProvider") {
     returnType("Landroid/os/Bundle;")
     parameterTypes("Landroid/os/UserManager;", "Ljava/lang/String;")
 }
@@ -113,8 +82,8 @@ internal fun Method.getOriginMojoCallInstructionIndex() =
         (opcode == Opcode.INVOKE_INTERFACE || opcode == Opcode.INVOKE_INTERFACE_RANGE ||
             opcode == Opcode.INVOKE_VIRTUAL || opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
             methodReference?.parameterTypes?.size == 3 &&
-            methodReference?.parameterTypes?.get(0)?.toString() == "Ljava/lang/String;" &&
-            methodReference?.parameterTypes?.get(1)?.toString() == "Z"
+            methodReference?.parameterTypes?.get(0) == "Ljava/lang/String;" &&
+            methodReference?.parameterTypes?.get(1) == "Z"
     }
 
 internal val BytecodePatchContext.showOriginSettingsForRestartMethod by gettingFirstMethodDeclaratively {

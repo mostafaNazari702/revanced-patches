@@ -1,10 +1,12 @@
-package app.revanced.patches.brave.premium
+package app.revanced.patches.brave.layout.flicker
 
 import app.revanced.patcher.extensions.addInstructions
 import app.revanced.patcher.extensions.getInstruction
 import app.revanced.patcher.extensions.methodReference
-import app.revanced.patcher.firstMethod
 import app.revanced.patcher.patch.bytecodePatch
+import app.revanced.patches.brave.premium.unlockOriginPatch
+import app.revanced.util.indexOfFirstInstructionOrThrow
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 
 @Suppress("unused")
@@ -19,18 +21,17 @@ val removeSettingsPromoCardFlickerPatch =
 
         apply {
             // Fix the 500ms flicker for SettingsPromoCardPreference (Sign in to sync banner).
-            val promoCardClassDef = classDefs.getOrReplaceMutable(getSettingsPromoCardPreferenceClassDef())
-
-            val promoBindMatch = promoCardClassDef.getPromoBindMethodMatch()
+            val promoBindMatch = bindPromoCardMatch
             val setVisibleIndex = promoBindMatch[0]
             val setVisibleMethodName = promoBindMatch.method
                 .getInstruction<ReferenceInstruction>(setVisibleIndex)
                 .methodReference!!
                 .name
 
-            promoCardClassDef.firstMethod(promoCardClassDef.getConstructorMethod()).apply {
+            promoCardConstructorMethod.apply {
+                val superInitIndex = indexOfFirstInstructionOrThrow(Opcode.INVOKE_DIRECT) + 1
                 addInstructions(
-                    1,
+                    superInitIndex,
                     """
                         const/4 p1, 0x0
                         invoke-virtual { p0, p1 }, Landroidx/preference/Preference;->$setVisibleMethodName(Z)V
