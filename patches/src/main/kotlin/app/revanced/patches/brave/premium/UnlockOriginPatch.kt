@@ -1,12 +1,8 @@
 package app.revanced.patches.brave.premium
 
-import app.revanced.patcher.classDef
 import app.revanced.patcher.extensions.*
 import app.revanced.patcher.patch.bytecodePatch
-import app.revanced.util.cloneMutable
-import app.revanced.util.indexOfFirstInstructionOrThrow
 import app.revanced.util.returnEarly
-import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -25,52 +21,10 @@ val unlockOriginPatch =
             // 1. Force cached credential summary to true.
             hasOriginCachedMethod.returnEarly(true)
 
-            // 2. Bypass "fetching credentials" infinite spinner.
-            isFetchingCredentialsMethod.returnEarly(false)
+            // 2. Force origin subscription active check to return true.
+            isOriginSubscriptionActiveMethod.returnEarly(true)
 
-            // 3. Spoof PrefService to make C++ engine believe purchase is fully validated.
-            val isOriginSubscriptionActiveMethod = isOriginSubscriptionActiveMethod
-            val factoryMethodIndex =
-                isOriginSubscriptionActiveMethod.indexOfFirstInstructionOrThrow {
-                    opcode == Opcode.INVOKE_STATIC &&
-                        methodReference!!.returnType == "Lorg/chromium/components/prefs/PrefService;"
-                }
-            val factoryMethodReference =
-                isOriginSubscriptionActiveMethod.getInstruction(factoryMethodIndex).methodReference!!
-
-            val originClassDef = isOriginSubscriptionActiveMethod.classDef
-
-            val clonedMethod = isOriginSubscriptionActiveMethod.cloneMutable(additionalRegisters = 4).apply {
-                addInstructions(
-                    0,
-                    """
-                        if-nez p0, :cond_patched
-                        const/4 v0, 0x1
-                        return v0
-                        
-                        :cond_patched
-                        invoke-static {p0}, $factoryMethodReference
-                        move-result-object v2
-                        
-                        const-string v1, "brave.origin.subscription_active_android"
-                        const/4 v0, 0x1
-                        invoke-virtual { v2, v1, v0 }, Lorg/chromium/components/prefs/PrefService;->$setBooleanMethodName(Ljava/lang/String;Z)V
-                        
-                        invoke-static {}, $braveLocalStateGetMethod
-                        move-result-object v2
-                        
-                        const-string v1, "brave.origin.purchase_validated"
-                        invoke-virtual { v2, v1, v0 }, Lorg/chromium/components/prefs/PrefService;->$setBooleanMethodName(Ljava/lang/String;Z)V
-                        
-                        const/4 v0, 0x1
-                        return v0
-                    """,
-                )
-            }
-            originClassDef.methods.remove(isOriginSubscriptionActiveMethod)
-            originClassDef.methods.add(clonedMethod)
-
-            // 4. Bypass infinite loading spinner in the UI directly.
+            // 3. Bypass infinite loading spinner in the UI directly.
             onCreatePreferencesMethod.let { match ->
                 val moveResultIndex = match[5]
                 val moveResultRegister = match.method.getInstruction<OneRegisterInstruction>(moveResultIndex).registerA
@@ -78,21 +32,19 @@ val unlockOriginPatch =
                 match.method.replaceInstruction(moveResultIndex, "const/4 v$moveResultRegister, 0x0")
             }
 
-            // 5. Force requestCredentialSummary to return true so the UI asks C++ for policy values.
+            // 4. Force requestCredentialSummary to return true so the UI asks C++ for policy values.
             requestCredentialSummaryMethod.addInstructions(
                 0,
                 """
                     if-eqz p1, :cond_end
-                    const/4 v0, 0x1
-                    invoke-static { v0 }, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;
-                    move-result-object v0
+                    sget-object v0, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
                     invoke-interface { p1, v0 }, Lorg/chromium/base/Callback;->onResult(Ljava/lang/Object;)V
                     :cond_end
                     return-void
                 """,
             )
 
-            // 6. Intercept BraveOriginPreferences.onPreferenceChange to spoof purchase state before Mojo IPC.
+            // 5. Intercept BraveOriginPreferences.onPreferenceChange to spoof purchase state before Mojo IPC.
             braveOriginPreferencesOnPreferenceChangeMethod.apply {
                 val invokeInstructionIndex = method.getOriginMojoCallInstructionIndex()
                 val invokeInstruction = method.getInstruction(invokeInstructionIndex)
@@ -122,7 +74,7 @@ val unlockOriginPatch =
                 )
             }
 
-            // 7. Disable showOriginSettingsForRestart to prevent settings page from auto-opening on startup.
+            // 6. Disable showOriginSettingsForRestart to prevent settings page from auto-opening on startup.
             showOriginSettingsForRestartMethod.returnEarly()
         }
     }

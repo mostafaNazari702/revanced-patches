@@ -29,10 +29,6 @@ internal val BytecodePatchContext.isOriginSubscriptionActiveMethod by gettingFir
     returnType("Z")
 }
 
-internal val BytecodePatchContext.isFetchingCredentialsMethod by gettingFirstMethodDeclaratively("brave.origin.order_id_android") {
-    returnType("Z")
-}
-
 internal val BytecodePatchContext.requestCredentialSummaryMethod by gettingFirstMethodDeclaratively("requestCredentialSummary profile is null")
 
 internal val BytecodePatchContext.braveLocalStateGetMethod by gettingFirstMethodDeclaratively {

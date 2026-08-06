@@ -4,7 +4,6 @@ import app.revanced.patcher.classDef
 import app.revanced.patcher.extensions.addInstructions
 import app.revanced.patcher.extensions.getInstruction
 import app.revanced.patcher.extensions.methodReference
-import app.revanced.patcher.immutableClassDef
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.patches.brave.misc.extension.sharedExtensionPatch
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -22,11 +21,10 @@ val spoofBraveEnterprisePoliciesPatch =
             // Hook AppRestrictionsProvider to spoof enterprise policies for Brave Origin toggles.
             val appRestrictionsMethod = appRestrictionsMethod
 
-            val immutableClassDef = appRestrictionsMethod.immutableClassDef
-            val superClassDescriptor = immutableClassDef.superclass
-            val contextField = immutableClassDef.getContextField()
-
             val classDef = classDefs.getOrReplaceMutable(appRestrictionsMethod.classDef)
+            val superClassDescriptor = classDef.superclass
+            val contextField = classDef.getContextField()
+
             val onRestrictionsReceivedMethodMatch =
                 classDef.getAppRestrictionsProviderOnRestrictionsReceivedMethodMatch(appRestrictionsMethod)
             val onRestrictionsReceivedMethod = onRestrictionsReceivedMethodMatch.method
