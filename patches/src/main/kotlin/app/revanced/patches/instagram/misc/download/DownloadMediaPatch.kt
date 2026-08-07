@@ -5,6 +5,7 @@ import app.revanced.patcher.extensions.ExternalLabel
 import app.revanced.patcher.extensions.addInstructions
 import app.revanced.patcher.extensions.addInstructionsWithLabels
 import app.revanced.patcher.extensions.getInstruction
+import app.revanced.patcher.firstImmutableClassDef
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.patches.instagram.misc.extension.sharedExtensionPatch
 import app.revanced.util.indexOfFirstInstructionOrThrow
@@ -74,9 +75,10 @@ val downloadMediaPatch = bytecodePatch(
         )
 
         // The story dialog builder's 3rd parameter type is the story helper class.
-        val storyHelperType = storyDialogMethod.parameterTypes[2].toString()
+        val storyHelperClassDef = firstImmutableClassDef(storyDialogMethod.parameterTypes[2].toString())
+        val storyHelperType = storyHelperClassDef.type
 
-        getStoryOptionsMethod(storyHelperType).apply {
+        storyHelperClassDef.getStoryOptionsMethod().apply {
             val returnIndex = indexOfFirstInstructionOrThrow(Opcode.RETURN_OBJECT)
             val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
 
@@ -89,8 +91,7 @@ val downloadMediaPatch = bytecodePatch(
             )
         }
 
-        val storyClickMethod = getStoryOptionClickMethod(storyHelperType)
-        storyClickMethod.addInstructionsWithLabels(
+        storyHelperClassDef.getStoryOptionClickMethod().addInstructionsWithLabels(
             0,
             """
                 const-string v0, "Download"
@@ -100,11 +101,11 @@ val downloadMediaPatch = bytecodePatch(
                 invoke-static { p0 }, $EXTENSION_CLASS_DESCRIPTOR->onStoryDownloadClick(Ljava/lang/Object;)V
                 return-void
             """,
-            ExternalLabel("ig_dl_story_continue", storyClickMethod.getInstruction(0)),
+            ExternalLabel("ig_dl_story_continue", storyHelperClassDef.getStoryOptionClickMethod().getInstruction(0)),
         )
 
         // Story bottom-sheet/context-menu variants each have their own dispatcher, hook every one.
-        getStoryOptionsMethod(storyHelperType).classDef.methods
+        storyHelperClassDef.methods
             .filter { method ->
                 method.accessFlags and AccessFlags.STATIC.value != 0 &&
                     method.returnType == "V" &&
@@ -114,7 +115,7 @@ val downloadMediaPatch = bytecodePatch(
             }
             .map { it.name }
             .forEach { dispatchName ->
-                val dispatchMethod = getStoryOptionDispatchMethod(storyHelperType, dispatchName)
+                val dispatchMethod = storyHelperClassDef.getStoryOptionDispatchMethod(dispatchName)
                 val helperParam = "p${dispatchMethod.parameterTypes.indexOf(storyHelperType)}"
                 val labelParam = "p${dispatchMethod.parameterTypes.size - 1}"
                 dispatchMethod.addInstructionsWithLabels(

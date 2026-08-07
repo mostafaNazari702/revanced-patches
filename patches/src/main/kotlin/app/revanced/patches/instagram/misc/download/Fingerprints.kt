@@ -1,11 +1,13 @@
 package app.revanced.patches.instagram.misc.download
 
 import app.revanced.patcher.*
+import app.revanced.patcher.extensions.instructions
 import app.revanced.patcher.patch.BytecodePatchContext
 import app.revanced.util.getting
 import app.revanced.util.using
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 
@@ -28,7 +30,7 @@ private fun MutablePredicateList<Method>.addClipsRowSignature() {
 
 // The destructive variant forwards the flag as const 1, the normal one as const 0.
 private fun Method.forwardsDestructiveFlag() =
-    implementation!!.instructions.any {
+    instructions.any {
         it.opcode == Opcode.CONST_4 && (it as NarrowLiteralInstruction).narrowLiteral == 1
     }
 
@@ -77,35 +79,29 @@ internal val BytecodePatchContext.storyDialogMethod by gettingFirstMethodDeclara
 }
 
 // Returns the story "..." option labels.
-internal fun BytecodePatchContext.getStoryOptionsMethod(storyHelperType: String) =
-    firstMethod(
-        firstImmutableClassDef(storyHelperType).firstMethodDeclaratively {
-            accessFlags(AccessFlags.STATIC)
-            returnType("[Ljava/lang/CharSequence;")
-            parameterTypes("L")
-        },
-    )
+context(_: BytecodePatchContext)
+internal fun ClassDef.getStoryOptionsMethod() = firstMethodDeclaratively {
+    accessFlags(AccessFlags.STATIC)
+    returnType("[Ljava/lang/CharSequence;")
+    parameterTypes("L")
+}
 
 // Dispatches a tapped story dialog option: `(helper, selected label)`.
-internal fun BytecodePatchContext.getStoryOptionClickMethod(storyHelperType: String) =
-    firstMethod(
-        firstImmutableClassDef(storyHelperType).firstMethodDeclaratively {
-            accessFlags(AccessFlags.STATIC)
-            returnType("V")
-            parameterTypes(storyHelperType, "Ljava/lang/String;")
-        },
-    )
+context(_: BytecodePatchContext)
+internal fun ClassDef.getStoryOptionClickMethod() = firstMethodDeclaratively {
+    accessFlags(AccessFlags.STATIC)
+    returnType("V")
+    parameterTypes(type, "Ljava/lang/String;")
+}
 
 // A story bottom-sheet/context-menu row dispatcher whose last parameter is the selected label.
-internal fun BytecodePatchContext.getStoryOptionDispatchMethod(storyHelperType: String, methodName: String) =
-    firstMethod(
-        firstImmutableClassDef(storyHelperType).firstMethodDeclaratively {
-            name(methodName)
-            accessFlags(AccessFlags.STATIC)
-            returnType("V")
-            custom { parameterTypes.last() == CHAR_SEQUENCE_CLASS_DESCRIPTOR }
-        },
-    )
+context(_: BytecodePatchContext)
+internal fun ClassDef.getStoryOptionDispatchMethod(methodName: String) = firstMethodDeclaratively {
+    name(methodName)
+    accessFlags(AccessFlags.STATIC)
+    returnType("V")
+    custom { parameterTypes.last() == CHAR_SEQUENCE_CLASS_DESCRIPTOR }
+}
 
 // Shows the reel "..." options sheet, its 2nd parameter is the config that accumulates the rows.
 internal val BytecodePatchContext.clipsShowMethod by getting {

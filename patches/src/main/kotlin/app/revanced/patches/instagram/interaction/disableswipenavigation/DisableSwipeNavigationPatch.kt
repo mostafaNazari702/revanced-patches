@@ -5,6 +5,7 @@ import app.revanced.patcher.extensions.addInstructions
 import app.revanced.patcher.extensions.addInstructionsWithLabels
 import app.revanced.patcher.extensions.getInstruction
 import app.revanced.patcher.extensions.methodReference
+import app.revanced.patcher.firstImmutableClassDef
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.util.addInstructionsAtControlFlowLabel
 import app.revanced.util.indexOfFirstInstructionOrThrow
@@ -34,11 +35,14 @@ val disableSwipeNavigationPatch = bytecodePatch(
 
         // Freeze the edge-panel spring against gestures: drop both sources fed to setInternalPosition —
         // "swipe" (drag) and "tap_partially_visible_panel" (release snap). Programmatic opens differ.
+        // A0D is the gesture-source string field on the config.
+        val positionSourceField = firstImmutableClassDef(POSITION_CONFIG_CLASS_DESCRIPTOR)
+            .fields.first { it.name == "A0D" }
         setInternalPositionMethod.addInstructionsWithLabels(
             0,
             """
                 move-object/from16 v0, p1
-                iget-object v0, v0, $POSITION_CONFIG_CLASS_DESCRIPTOR->A0D:Ljava/lang/String;
+                iget-object v0, v0, $positionSourceField
                 const-string v1, "tap_partially_visible_panel"
                 invoke-virtual { v1, v0 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
                 move-result v1
