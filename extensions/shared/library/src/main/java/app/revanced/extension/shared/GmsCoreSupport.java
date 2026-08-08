@@ -22,12 +22,16 @@ import app.revanced.extension.shared.requests.Route;
 import app.revanced.extension.shared.settings.BaseSettings;
 import app.revanced.extension.shared.ui.CustomDialog;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 import static app.revanced.extension.shared.StringRef.str;
 import static app.revanced.extension.shared.requests.Route.Method.GET;
@@ -72,7 +76,7 @@ public class GmsCoreSupport {
     }
 
     private enum GmsCore {
-        REVANCED("app.revanced", "https://github.com/revanced/gmscore/releases/latest", () -> {
+        REVANCED("app.revanced", "https://github.com/revanced/gmscore/releases/latest", installedVersion -> {
             try {
                 HttpURLConnection connection = Requester.getConnectionFromRoute(
                         "https://api.github.com",
@@ -87,7 +91,6 @@ public class GmsCoreSupport {
                     return null;
                 }
 
-                // Parse the response
                 JSONObject releaseData = Requester.parseJSONObject(connection);
                 String tagName = releaseData.optString("tag_name", "");
                 connection.disconnect();
@@ -97,15 +100,51 @@ public class GmsCoreSupport {
                     return null;
                 }
 
-                if (tagName.startsWith("v")) tagName = tagName.substring(1);
+                var dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+                dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
 
-                return tagName;
+                String latestVersion = tagName.startsWith("v") ? tagName.substring(1) : tagName;
+                Date latestCreatedAt = dateFormat.parse(releaseData.getString("created_at"));
+                boolean updateAvailable = !tagName.equals(installedVersion)
+                        && !latestVersion.equals(installedVersion);
+
+                if (updateAvailable) {
+                    connection = Requester.getConnectionFromRoute(
+                            "https://api.github.com",
+                            new Route(GET, "/repos/revanced/gmscore/releases?per_page=100")
+                    );
+                    connection.setConnectTimeout(5000);
+                    connection.setReadTimeout(5000);
+
+                    int releasesResponseCode = connection.getResponseCode();
+                    if (releasesResponseCode != 200) {
+                        Logger.printDebug(() -> "GitHub API returned status code: " + releasesResponseCode);
+                        return null;
+                    }
+
+                    JSONArray releases = Requester.parseJSONArrayAndDisconnect(connection);
+                    for (int i = 0; i < releases.length(); i++) {
+                        JSONObject release = releases.getJSONObject(i);
+                        String installedTagName = release.optString("tag_name", "");
+                        String version = installedTagName.startsWith("v")
+                                ? installedTagName.substring(1)
+                                : installedTagName;
+
+                        if (installedTagName.equals(installedVersion) || version.equals(installedVersion)) {
+                            Date installedCreatedAt = dateFormat.parse(release.getString("created_at"));
+                            updateAvailable = latestCreatedAt.after(installedCreatedAt);
+                            break;
+                        }
+                    }
+                }
+
+                return new Pair<>(latestVersion, updateAvailable);
             } catch (Exception ex) {
-                Logger.printInfo(() -> "Failed to fetch latest GmsCore version from GitHub", ex);
+                Logger.printInfo(() -> "Failed to check for a GmsCore update on GitHub", ex);
                 return null;
             }
         }),
-        UNKNOWN(getGmsCoreVendorGroupId(), getGmsCoreVendorGroupId() + ".android.gms", () -> null);
+        UNKNOWN(getGmsCoreVendorGroupId(), getGmsCoreVendorGroupId() + ".android.gms", installedVersion -> null);
 
         private static final String DONT_KILL_MY_APP_URL
                 = "https://dontkillmyapp.com/";
@@ -125,16 +164,16 @@ public class GmsCoreSupport {
         private final String groupId;
         private final String packageName;
         private final String downloadQuery;
-        private final GetLatestVersion getLatestVersion;
+        private final GetUpdateInfo getUpdateInfo;
         private final Uri gmsCoreProvider;
 
-        GmsCore(String groupId, String downloadQuery, GetLatestVersion getLatestVersion) {
+        GmsCore(String groupId, String downloadQuery, GetUpdateInfo getUpdateInfo) {
             this.groupId = groupId;
             this.packageName = groupId + ".android.gms";
             this.gmsCoreProvider = Uri.parse("content://" + groupId + ".android.gsf.gservices/prefix");
 
             this.downloadQuery = downloadQuery;
-            this.getLatestVersion = getLatestVersion;
+            this.getUpdateInfo = getUpdateInfo;
         }
 
         String getGroupId() {
@@ -232,18 +271,19 @@ public class GmsCoreSupport {
 
                     Logger.printDebug(() -> "Installed GmsCore version: " + finalInstalledVersion);
 
-                    var latestVersion = getLatestVersion.get();
+                    var updateInfo = getUpdateInfo.get(installedVersion);
 
-                    if (latestVersion == null || latestVersion.isEmpty()) {
+                    if (updateInfo == null) {
                         Logger.printDebug(() -> "Could not get latest GmsCore version");
                         Utils.showToastLong(str("revanced_gms_core_toast_update_check_failed_message"));
                         return;
                     }
 
+                    String latestVersion = updateInfo.first;
+                    boolean updateAvailable = updateInfo.second;
                     Logger.printDebug(() -> "Latest GmsCore version on GitHub: " + latestVersion);
 
-                    // Compare versions
-                    if (!installedVersion.equals(latestVersion)) {
+                    if (updateAvailable) {
                         Logger.printInfo(() -> "GmsCore update available. Installed: " + finalInstalledVersion
                                 + ", Latest: " + latestVersion);
 
@@ -406,7 +446,7 @@ public class GmsCoreSupport {
     }
 
     @FunctionalInterface
-    private interface GetLatestVersion {
-        String get();
+    private interface GetUpdateInfo {
+        Pair<String, Boolean> get(String installedVersion);
     }
 }
