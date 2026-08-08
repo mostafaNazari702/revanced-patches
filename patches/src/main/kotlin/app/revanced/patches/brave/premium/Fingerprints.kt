@@ -13,7 +13,7 @@ internal val BytecodePatchContext.hasOriginCachedMethod by gettingFirstMethodDec
     returnType("Z")
 }
 
-internal val BytecodePatchContext.onCreatePreferencesMethod by composingFirstMethod("show_restart_prompt") {
+internal val BytecodePatchContext.onCreatePreferencesMethodMatch by composingFirstMethod("show_restart_prompt") {
     opcodes(
         Opcode.CONST_STRING,
         Opcode.INVOKE_VIRTUAL,
@@ -67,7 +67,7 @@ internal fun ClassDef.getAppRestrictionsProviderOnRestrictionsReceivedMethodMatc
     )
 }
 
-internal val BytecodePatchContext.braveOriginPreferencesOnPreferenceChangeMethod by composingFirstMethod("BraveWalletDisabled") {
+internal val BytecodePatchContext.braveOriginPreferencesOnPreferenceChangeMethod by gettingFirstMethodDeclaratively("BraveWalletDisabled") {
     definingClass("Lorg/chromium/chrome/browser/settings/BraveOriginPreferences;")
     returnType("Z")
     parameterTypes("Landroidx/preference/Preference;", "Ljava/lang/Object;")

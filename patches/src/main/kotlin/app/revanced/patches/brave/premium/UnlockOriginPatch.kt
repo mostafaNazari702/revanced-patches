@@ -25,11 +25,13 @@ val unlockOriginPatch =
             isOriginSubscriptionActiveMethod.returnEarly(true)
 
             // 3. Bypass infinite loading spinner in the UI directly.
-            onCreatePreferencesMethod.let { match ->
-                val moveResultIndex = match[5]
-                val moveResultRegister = match.method.getInstruction<OneRegisterInstruction>(moveResultIndex).registerA
+            onCreatePreferencesMethodMatch.let {  
+                it.method.apply { 
+                    val moveResultIndex = it[5]
+                    val moveResultRegister = getInstruction<OneRegisterInstruction>(moveResultIndex).registerA
 
-                match.method.replaceInstruction(moveResultIndex, "const/4 v$moveResultRegister, 0x0")
+                    replaceInstruction(moveResultIndex, "const/4 v$moveResultRegister, 0x0")
+                }
             }
 
             // 4. Force requestCredentialSummary to return true so the UI asks C++ for policy values.
@@ -46,8 +48,8 @@ val unlockOriginPatch =
 
             // 5. Intercept BraveOriginPreferences.onPreferenceChange to spoof purchase state before Mojo IPC.
             braveOriginPreferencesOnPreferenceChangeMethod.apply {
-                val invokeInstructionIndex = method.getOriginMojoCallInstructionIndex()
-                val invokeInstruction = method.getInstruction(invokeInstructionIndex)
+                val invokeInstructionIndex = getOriginMojoCallInstructionIndex()
+                val invokeInstruction = getInstruction(invokeInstructionIndex)
                 val (registerC, registerD, registerE) = when (invokeInstruction) {
                     is FiveRegisterInstruction -> Triple(
                         invokeInstruction.registerC,
@@ -62,7 +64,7 @@ val unlockOriginPatch =
                     else -> error("Unknown instruction format for invoke instruction: $invokeInstruction")
                 }
 
-                method.addInstructions(
+                addInstructions(
                     invokeInstructionIndex + 1,
                     """
                         invoke-static {}, $braveLocalStateGetMethod
