@@ -104,6 +104,7 @@ val downloadMediaPatch = bytecodePatch(
             ExternalLabel("ig_dl_story_continue", storyHelperClassDef.getStoryOptionClickMethod().getInstruction(0)),
         )
 
+        // TODO: Replace with future patcher API matching a sequence of methods.
         // Story bottom-sheet/context-menu variants each have their own dispatcher, hook every one.
         storyHelperClassDef.methods
             .filter { method ->
