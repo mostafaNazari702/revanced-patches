@@ -51,9 +51,10 @@ internal val BytecodePatchContext.appRestrictionsMethod by gettingFirstImmutable
 internal fun ClassDef.getContextField() =
     fields.first { it.type == "Landroid/content/Context;" }
 
-internal fun ClassDef.getAppRestrictionsProviderOnRestrictionsReceivedMethodMatch(
+internal fun BytecodePatchContext.getAppRestrictionsProviderOnRestrictionsReceivedMethodMatch(
     appRestrictionsMethod: MethodReference,
 ) = firstMethodComposite {
+    definingClass(appRestrictionsMethod.definingClass)
     returnType("V")
     name { this != "<init>" && this != appRestrictionsMethod.name }
     instructions(
