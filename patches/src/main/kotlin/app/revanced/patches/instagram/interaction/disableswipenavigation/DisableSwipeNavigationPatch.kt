@@ -19,7 +19,7 @@ val disableSwipeNavigationPatch = bytecodePatch(
         "Tapping the tabs still works.",
     use = false,
 ) {
-    compatibleWith("com.instagram.android"("425.0.0.47.61"))
+    compatibleWith("com.instagram.android")
 
     apply {
         // The container re-asserts the nav pager's setUserInputEnabled on every touch, force it false.

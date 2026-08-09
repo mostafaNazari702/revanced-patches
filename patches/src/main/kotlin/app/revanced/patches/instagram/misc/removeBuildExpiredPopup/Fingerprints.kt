@@ -10,5 +10,5 @@ internal val BytecodePatchContext.appUpdateLockoutPresenterMethod by gettingFirs
     "lockout_active",
 ) {
     returnType("V")
-    parameterTypes("Landroidx/fragment/app/FragmentActivity;", "LX/748;")
+    parameterTypes("Landroidx/fragment/app/FragmentActivity;", "L")
 }
