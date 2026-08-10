@@ -4,18 +4,14 @@ import app.revanced.patcher.*
 import app.revanced.patcher.patch.BytecodePatchContext
 import com.android.tools.smali.dexlib2.Opcode
 
-internal val BytecodePatchContext.bindPromoCardMatch by composingFirstMethod {
-    definingClass("Lorg/chromium/chrome/browser/ui/settings_promo_card/SettingsPromoCardPreference;")
+internal val BytecodePatchContext.preferenceSetVisibleMethod by gettingFirstMethodDeclaratively {
+    definingClass("Landroidx/preference/Preference;")
     returnType("V")
-    parameterTypes("L")
+    parameterTypes("Z")
     instructions(
         allOf(
             Opcode.INVOKE_VIRTUAL(),
-            method {
-                definingClass == "Landroidx/preference/Preference;" &&
-                    returnType == "V" &&
-                    parameterTypes.size == 1 && parameterTypes[0] == "Z"
-            },
+            method { name == "removeCallbacks" },
         ),
     )
 }

@@ -21,12 +21,7 @@ val removeSettingsPromoCardFlickerPatch =
 
         apply {
             // Fix the 500ms flicker for SettingsPromoCardPreference (Sign in to sync banner).
-            val promoBindMatch = bindPromoCardMatch
-            val setVisibleIndex = promoBindMatch[0]
-            val setVisibleMethodName = promoBindMatch.method
-                .getInstruction<ReferenceInstruction>(setVisibleIndex)
-                .methodReference!!
-                .name
+            val setVisibleMethodName = preferenceSetVisibleMethod.name
 
             promoCardConstructorMethod.apply {
                 val superInitIndex = indexOfFirstInstructionOrThrow(Opcode.INVOKE_DIRECT) + 1
