@@ -3,13 +3,11 @@ package app.revanced.patches.instagram.interaction.disableswipenavigation
 import app.revanced.patcher.extensions.ExternalLabel
 import app.revanced.patcher.extensions.addInstructions
 import app.revanced.patcher.extensions.addInstructionsWithLabels
+import app.revanced.patcher.extensions.fieldReference
 import app.revanced.patcher.extensions.getInstruction
-import app.revanced.patcher.extensions.methodReference
-import app.revanced.patcher.firstImmutableClassDef
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.util.addInstructionsAtControlFlowLabel
 import app.revanced.util.indexOfFirstInstructionOrThrow
-import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 
 @Suppress("unused")
@@ -23,21 +21,21 @@ val disableSwipeNavigationPatch = bytecodePatch(
 
     apply {
         // The container re-asserts the nav pager's setUserInputEnabled on every touch, force it false.
-        onInterceptTouchEventMethod.apply {
-            val callIndex = indexOfFirstInstructionOrThrow {
-                opcode == Opcode.INVOKE_VIRTUAL && methodReference?.name == "setUserInputEnabled"
-            }
+        onInterceptTouchEventMethodMatch.let {
             // invoke-virtual { receiver, flag } — flag is the second (D) register.
-            val flagRegister = getInstruction<FiveRegisterInstruction>(callIndex).registerD
+            val flagRegister = it.method.getInstruction<FiveRegisterInstruction>(it[0]).registerD
             // The call is a branch target, relocate incoming labels onto the injection to cover every path.
-            addInstructionsAtControlFlowLabel(callIndex, "const/4 v$flagRegister, 0x0")
+            it.method.addInstructionsAtControlFlowLabel(it[0], "const/4 v$flagRegister, 0x0")
         }
 
-        // Freeze the edge-panel spring against gestures: drop both sources fed to setInternalPosition —
-        // "swipe" (drag) and "tap_partially_visible_panel" (release snap). Programmatic opens differ.
-        // A0D is the gesture-source string field on the config.
-        val positionSourceField = firstImmutableClassDef(POSITION_CONFIG_CLASS_DESCRIPTOR)
-            .fields.first { it.name == "A0D" }
+        // Gesture-source string field, taken by reference from its use so no obfuscated name is hardcoded.
+        val positionSourceField = setInternalPositionMethod.run {
+            val fieldIndex = indexOfFirstInstructionOrThrow {
+                fieldReference?.definingClass == POSITION_CONFIG_CLASS_DESCRIPTOR &&
+                    fieldReference?.type == "Ljava/lang/String;"
+            }
+            getInstruction(fieldIndex).fieldReference!!
+        }
         setInternalPositionMethod.addInstructionsWithLabels(
             0,
             """

@@ -1,4 +1,3 @@
-
 package app.revanced.patches.instagram.misc.removeBuildExpiredPopup
 
 import app.revanced.patcher.gettingFirstMethodDeclaratively
