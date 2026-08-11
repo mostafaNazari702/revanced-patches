@@ -25,7 +25,7 @@ val spoofBraveEnterprisePoliciesPatch =
                 getAppRestrictionsProviderOnRestrictionsReceivedMethodMatch(appRestrictionsMethod)
             val onRestrictionsReceivedMethod = onRestrictionsReceivedMethodMatch.method
 
-            val classDef = classDefs.getOrReplaceMutable(onRestrictionsReceivedMethod.classDef)
+            val classDef = onRestrictionsReceivedMethod.classDef
             val superClassDescriptor = classDef.superclass
             val contextField = classDef.getContextField()
 
