@@ -78,9 +78,9 @@ internal fun Method.getOriginMojoCallInstructionIndex() =
     indexOfFirstInstructionOrThrow {
         (opcode == Opcode.INVOKE_INTERFACE || opcode == Opcode.INVOKE_INTERFACE_RANGE ||
             opcode == Opcode.INVOKE_VIRTUAL || opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
-            methodReference?.parameterTypes?.size == 3 &&
-            methodReference?.parameterTypes?.get(0) == "Ljava/lang/String;" &&
-            methodReference?.parameterTypes?.get(1) == "Z"
+            methodReference!!.parameterTypes.size == 3 &&
+            methodReference!!.parameterTypes[0] == "Ljava/lang/String;" &&
+            methodReference!!.parameterTypes[1] == "Z"
     }
 
 internal val BytecodePatchContext.showOriginSettingsForRestartMethod by gettingFirstMethodDeclaratively {
