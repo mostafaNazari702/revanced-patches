@@ -166,7 +166,7 @@ fun gmsCoreSupportPatch(
             )
         }
 
-        // GNP registration targets must use the original package name.
+        // GNP registration must use the original package name.
         gnpRegistrationTargetMethodMatch.let {
             val method = it.method
             val resultIndex = it[1]
@@ -247,20 +247,24 @@ fun gmsCoreSupportResourcePatch(
                 }
             }
 
-            document.getElementsByTagName("uses-permission").asSequence().forEach { node ->
-                node.attributes.getNamedItem("android:name").apply {
-                    textContent = when {
-                        textContent in GMS_PERMISSIONS -> textContent.replace("com.google", gmsCoreVendorGroupId)
-                        textContent in APP_PERMISSIONS -> textContent.prefixOrReplace(fromPackageName, toPackageName)
-                        else -> return@forEach
-                    }
+            document.getElementsByTagName("*").asSequence().forEach { node ->
+                val permissionAttributeNames = when (node.nodeName) {
+                    "uses-permission",
+                    "uses-permission-sdk-23",
+                    "uses-permission-sdk-m",
+                        -> arrayOf("android:name")
+                    else -> arrayOf("android:permission", "android:readPermission", "android:writePermission")
                 }
-            }
 
-            document.getElementsByTagName("receiver").asSequence().forEach { node ->
-                node.attributes.getNamedItem("android:permission")?.apply {
-                    if (textContent == "com.google.android.c2dm.permission.SEND") {
-                        textContent = textContent.replace("com.google", gmsCoreVendorGroupId)
+                permissionAttributeNames.forEach { attributeName ->
+                    node.attributes.getNamedItem(attributeName)?.apply {
+                        textContent = when {
+                            textContent in GMS_PERMISSIONS ->
+                                textContent.replace("com.google", gmsCoreVendorGroupId)
+                            attributeName == "android:name" && textContent in APP_PERMISSIONS ->
+                                textContent.prefixOrReplace(fromPackageName, toPackageName)
+                            else -> textContent
+                        }
                     }
                 }
             }
@@ -329,27 +333,13 @@ fun gmsCoreSupportResourcePatch(
 }
 
 private object Constants {
-    val GMS_PERMISSIONS = setOf(
-        "com.google.android.providers.gsf.permission.READ_GSERVICES",
-        "com.google.android.c2dm.permission.RECEIVE",
-        "com.google.android.c2dm.permission.SEND",
-        "com.google.android.gtalkservice.permission.GTALK_SERVICE",
+    val GMS_PERMISSIONS = STOCK_GMS_PERMISSIONS + setOf(
+        "com.google.android.gms.permission.CAR_INFORMATION",
         "com.google.android.googleapps.permission.GOOGLE_AUTH",
         "com.google.android.googleapps.permission.GOOGLE_AUTH.cp",
         "com.google.android.googleapps.permission.GOOGLE_AUTH.local",
         "com.google.android.googleapps.permission.GOOGLE_AUTH.mail",
         "com.google.android.googleapps.permission.GOOGLE_AUTH.writely",
-        "com.google.android.gms.permission.ACTIVITY_RECOGNITION",
-        "com.google.android.gms.permission.AD_ID",
-        "com.google.android.gms.permission.AD_ID_NOTIFICATION",
-        "com.google.android.gms.auth.api.phone.permission.SEND",
-        "com.google.android.gms.permission.CAR_INFORMATION",
-        "com.google.android.gms.permission.CAR_SPEED",
-        "com.google.android.gms.permission.CAR_FUEL",
-        "com.google.android.gms.permission.CAR_MILEAGE",
-        "com.google.android.gms.permission.CAR_VENDOR_EXTENSION",
-        "com.google.android.gms.locationsharingreporter.periodic.STATUS_UPDATE",
-        "com.google.android.gms.auth.permission.GOOGLE_ACCOUNT_CHANGE",
     )
 
     val GMS_AUTHORITIES = setOf(
