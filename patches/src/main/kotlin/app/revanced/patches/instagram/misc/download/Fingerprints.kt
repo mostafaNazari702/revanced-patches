@@ -34,8 +34,8 @@ private fun MutablePredicateList<Method>.addClipsRowSignature() {
 
 // The destructive variant forwards the flag as const 1, the normal one as const 0.
 private fun Method.forwardsDestructiveFlag() =
-    instructions.any {
-        it.opcode == Opcode.CONST_4 && (it as NarrowLiteralInstruction).narrowLiteral == 1
+    instructions.anyInstruction {
+        opcode == Opcode.CONST_4 && (this as NarrowLiteralInstruction).narrowLiteral == 1
     }
 
 // Marks the class that builds a post "..." menu's option rows.
@@ -111,8 +111,8 @@ internal val BytecodePatchContext.storyDialogMethod by gettingFirstMethodDeclara
 context(_: BytecodePatchContext)
 internal fun ClassDef.getStoryOptionsMethod(dialogBuilderName: String) = run {
     val dialogCaller = methods.first { method ->
-        method.instructionsOrNull?.any {
-            val reference = it.methodReference
+        method.instructionsOrNull?.anyInstruction {
+            val reference = methodReference
             reference != null && reference.definingClass == type && reference.name == dialogBuilderName
         } == true
     }
