@@ -2,6 +2,8 @@ package app.revanced.patches.instagram.misc.download
 
 import app.revanced.patcher.*
 import app.revanced.patcher.extensions.instructions
+import app.revanced.patcher.extensions.instructionsOrNull
+import app.revanced.patcher.extensions.methodReference
 import app.revanced.patcher.patch.BytecodePatchContext
 import app.revanced.util.getting
 import app.revanced.util.using
@@ -10,6 +12,8 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 internal const val MEDIA_OPTION_CLASS_DESCRIPTOR =
     "Lcom/instagram/feed/media/mediaoption/MediaOption\$Option;"
@@ -48,6 +52,23 @@ internal val BytecodePatchContext.navigateToCameraMethod by
 internal val BytecodePatchContext.clipsOrganicMoreOptionsMethod by
     gettingFirstMethodDeclaratively("ClipsOrganicMoreOptionsHelper")
 
+// The post menu's option allowlist; rows whose option is off it are dropped before drawing.
+internal val BytecodePatchContext.reducedMenuOptionAllowlistMethodOrNull by gettingFirstMethodDeclarativelyOrNull {
+    accessFlags(AccessFlags.STATIC)
+    returnType("Ljava/util/List;")
+    parameterTypes("Z")
+    custom {
+        val referencedOptions = instructionsOrNull
+            ?.mapNotNull { (it as? ReferenceInstruction)?.reference as? FieldReference }
+            ?.map { it.name }
+            ?.toSet()
+            .orEmpty()
+        "HIDE_OPTIONS" in referencedOptions &&
+            "SEE_FEWER_CONNECTED" in referencedOptions &&
+            "REPORT" in referencedOptions
+    }
+}
+
 // Adds a single option row to a post's "..." menu.
 internal val BytecodePatchContext.addOptionRowMethod by getting {
     firstMethodDeclaratively {
@@ -66,6 +87,14 @@ internal val BytecodePatchContext.postOptionClickMethod by getting {
     }
 } using { navigateToCameraMethod }
 
+// The post overflow helper's static media getter, on builds that expose it as a getter not a field.
+context(_: BytecodePatchContext)
+internal fun ClassDef.getOverflowMediaMethod() = firstMethodDeclaratively {
+    accessFlags(AccessFlags.STATIC)
+    returnType(MEDIA_CLASS_DESCRIPTOR)
+    parameterTypes(type)
+}
+
 // Builds the story "..." dialog, its 3rd parameter type is the story helper class.
 internal val BytecodePatchContext.storyDialogMethod by gettingFirstMethodDeclaratively {
     accessFlags(AccessFlags.STATIC)
@@ -78,17 +107,25 @@ internal val BytecodePatchContext.storyDialogMethod by gettingFirstMethodDeclara
     )
 }
 
-// Returns the story "..." option labels.
+// The story "..." label array passed to the dialog builder (a helper exposes several variants).
 context(_: BytecodePatchContext)
-internal fun ClassDef.getStoryOptionsMethod() = firstMethodDeclaratively {
-    accessFlags(AccessFlags.STATIC)
-    returnType("[Ljava/lang/CharSequence;")
-    parameterTypes("L")
+internal fun ClassDef.getStoryOptionsMethod(dialogBuilderName: String) = run {
+    val dialogCaller = methods.first { method ->
+        method.instructionsOrNull?.any {
+            val reference = it.methodReference
+            reference != null && reference.definingClass == type && reference.name == dialogBuilderName
+        } == true
+    }
+    val labelsMethodName = dialogCaller.instructions
+        .mapNotNull { it.methodReference }
+        .first { it.definingClass == type && it.returnType == "[Ljava/lang/CharSequence;" }
+        .name
+    firstMethodDeclaratively { name(labelsMethodName) }
 }
 
-// Dispatches a tapped story dialog option: `(helper, selected label)`.
+// Dispatches a tapped story option `(helper, selected label)`; absent on builds using the loop below.
 context(_: BytecodePatchContext)
-internal fun ClassDef.getStoryOptionClickMethod() = firstMethodDeclaratively {
+internal fun ClassDef.getStoryOptionClickMethodOrNull() = firstMethodDeclarativelyOrNull {
     accessFlags(AccessFlags.STATIC)
     returnType("V")
     parameterTypes(type, "Ljava/lang/String;")
@@ -112,16 +149,9 @@ internal val BytecodePatchContext.clipsShowMethod by getting {
     }
 } using { clipsOrganicMoreOptionsMethod }
 
-// Adds a normal (non-destructive) row to the reel "..." options sheet.
+// Adds a normal (non-destructive) row to the reel "..." sheet
 internal fun BytecodePatchContext.getAddClipsRowMethod(optionsConfigType: String) =
     firstImmutableClassDef(optionsConfigType).firstMethodDeclaratively {
         addClipsRowSignature()
         custom { !forwardsDestructiveFlag() }
-    }
-
-// Adds a destructive ("red") row to the reel "..." options sheet.
-internal fun BytecodePatchContext.getAddDestructiveClipsRowMethod(optionsConfigType: String) =
-    firstImmutableClassDef(optionsConfigType).firstMethodDeclaratively {
-        addClipsRowSignature()
-        custom { forwardsDestructiveFlag() }
     }

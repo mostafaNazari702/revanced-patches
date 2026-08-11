@@ -8,6 +8,7 @@ import app.revanced.patcher.extensions.getInstruction
 import app.revanced.patcher.firstImmutableClassDef
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.patches.instagram.misc.extension.sharedExtensionPatch
+import app.revanced.util.getFreeRegisterProvider
 import app.revanced.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -25,7 +26,7 @@ val downloadMediaPatch = bytecodePatch(
     description = "Adds a \"Download\" option to the post \"...\" menu to save photos and videos.",
     use = false,
 ) {
-    compatibleWith("com.instagram.android"("425.0.0.47.61"))
+    compatibleWith("com.instagram.android")
 
     dependsOn(sharedExtensionPatch)
 
@@ -50,11 +51,39 @@ val downloadMediaPatch = bytecodePatch(
             )
         }
 
-        // Post overflow helper holds the tapped media/activity and two carousel-position int fields.
+        // Append DOWNLOAD to the menu's option allowlist so the row is not filtered out before drawing.
+        reducedMenuOptionAllowlistMethodOrNull?.apply {
+            val returnIndex = indexOfFirstInstructionOrThrow(Opcode.RETURN_OBJECT)
+            val listRegister = getInstruction<OneRegisterInstruction>(returnIndex).registerA
+            val registers = getFreeRegisterProvider(returnIndex, 2, listRegister)
+            val listCopyRegister = registers.getFreeRegister()
+            val downloadRegister = registers.getFreeRegister()
+
+            addInstructions(
+                returnIndex,
+                """
+                    new-instance v$listCopyRegister, Ljava/util/ArrayList;
+                    invoke-direct { v$listCopyRegister, v$listRegister }, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
+                    sget-object v$downloadRegister, $MEDIA_OPTION_CLASS_DESCRIPTOR->DOWNLOAD:$MEDIA_OPTION_CLASS_DESCRIPTOR
+                    invoke-virtual { v$listCopyRegister, v$downloadRegister }, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+                    move-object v$listRegister, v$listCopyRegister
+                """,
+            )
+        }
+
+        // Post overflow helper holds the media (field or getter), the activity and two carousel indices.
         val overflowHelperClassDef = navigateToCameraMethod.classDef
-        val mediaField = overflowHelperClassDef.fields.first { it.type == MEDIA_CLASS_DESCRIPTOR }
         val activityField = overflowHelperClassDef.fields.first { it.type == ACTIVITY_CLASS_DESCRIPTOR }
         val (indexFieldA, indexFieldB) = overflowHelperClassDef.fields.filter { it.type == "I" }
+        val mediaField = overflowHelperClassDef.fields.firstOrNull { it.type == MEDIA_CLASS_DESCRIPTOR }
+        val loadMedia = if (mediaField != null) {
+            "iget-object v0, v3, $mediaField"
+        } else {
+            """
+                invoke-static { v3 }, ${overflowHelperClassDef.getOverflowMediaMethod()}
+                move-result-object v0
+            """.trimIndent()
+        }
 
         // p0/p1 are high registers here, so move them low before if-ne/iget (4-bit encoded).
         postOptionClickMethod.addInstructionsWithLabels(
@@ -64,7 +93,7 @@ val downloadMediaPatch = bytecodePatch(
                 sget-object v0, $MEDIA_OPTION_CLASS_DESCRIPTOR->DOWNLOAD:$MEDIA_OPTION_CLASS_DESCRIPTOR
                 if-ne v3, v0, :ig_dl_continue
                 move-object/from16 v3, p0
-                iget-object v0, v3, $mediaField
+                $loadMedia
                 iget-object v1, v3, $activityField
                 iget v2, v3, $indexFieldA
                 iget v4, v3, $indexFieldB
@@ -78,7 +107,7 @@ val downloadMediaPatch = bytecodePatch(
         val storyHelperClassDef = firstImmutableClassDef(storyDialogMethod.parameterTypes[2].toString())
         val storyHelperType = storyHelperClassDef.type
 
-        storyHelperClassDef.getStoryOptionsMethod().apply {
+        storyHelperClassDef.getStoryOptionsMethod(storyDialogMethod.name).apply {
             val returnIndex = indexOfFirstInstructionOrThrow(Opcode.RETURN_OBJECT)
             val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
 
@@ -91,18 +120,20 @@ val downloadMediaPatch = bytecodePatch(
             )
         }
 
-        storyHelperClassDef.getStoryOptionClickMethod().addInstructionsWithLabels(
-            0,
-            """
-                const-string v0, "Download"
-                invoke-virtual { p1, v0 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-                move-result v0
-                if-eqz v0, :ig_dl_story_continue
-                invoke-static { p0 }, $EXTENSION_CLASS_DESCRIPTOR->onStoryDownloadClick(Ljava/lang/Object;)V
-                return-void
-            """,
-            ExternalLabel("ig_dl_story_continue", storyHelperClassDef.getStoryOptionClickMethod().getInstruction(0)),
-        )
+        storyHelperClassDef.getStoryOptionClickMethodOrNull()?.let { clickMethod ->
+            clickMethod.addInstructionsWithLabels(
+                0,
+                """
+                    const-string v0, "Download"
+                    invoke-virtual { p1, v0 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                    move-result v0
+                    if-eqz v0, :ig_dl_story_continue
+                    invoke-static { p0 }, $EXTENSION_CLASS_DESCRIPTOR->onStoryDownloadClick(Ljava/lang/Object;)V
+                    return-void
+                """,
+                ExternalLabel("ig_dl_story_continue", clickMethod.getInstruction(0)),
+            )
+        }
 
         // TODO: Replace with future patcher API matching a sequence of methods.
         // Story bottom-sheet/context-menu variants each have their own dispatcher, hook every one.
