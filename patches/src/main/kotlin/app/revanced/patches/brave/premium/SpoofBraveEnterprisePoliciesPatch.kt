@@ -19,8 +19,6 @@ val spoofBraveEnterprisePoliciesPatch =
 
         apply {
             // Hook AppRestrictionsProvider to spoof enterprise policies for Brave Origin toggles.
-            val appRestrictionsMethod = appRestrictionsMethod
-
             val onRestrictionsReceivedMethodMatch =
                 getAppRestrictionsProviderOnRestrictionsReceivedMethodMatch(appRestrictionsMethod)
             val onRestrictionsReceivedMethod = onRestrictionsReceivedMethodMatch.method
