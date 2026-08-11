@@ -25,7 +25,7 @@ val spoofBraveEnterprisePoliciesPatch =
 
             val classDef = onRestrictionsReceivedMethod.classDef
             val superClassDescriptor = classDef.superclass
-            val contextField = classDef.getContextField()
+            val contextField = classDef.fields.first { it.type == "Landroid/content/Context;" }
 
             val onRestrictionsReceivedCallbackMethodName =
                 onRestrictionsReceivedMethodMatch.let { match ->

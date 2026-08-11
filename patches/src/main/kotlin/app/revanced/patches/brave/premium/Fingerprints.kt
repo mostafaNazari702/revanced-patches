@@ -47,10 +47,6 @@ internal val BytecodePatchContext.appRestrictionsMethod by gettingFirstImmutable
     returnType("Landroid/os/Bundle;")
     parameterTypes("Landroid/os/UserManager;", "Ljava/lang/String;")
 }
-
-internal fun ClassDef.getContextField() =
-    fields.first { it.type == "Landroid/content/Context;" }
-
 internal fun BytecodePatchContext.getAppRestrictionsProviderOnRestrictionsReceivedMethodMatch(
     appRestrictionsMethod: MethodReference,
 ) = firstMethodComposite {
