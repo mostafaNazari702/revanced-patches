@@ -3,9 +3,7 @@ package app.revanced.patches.instagram.misc.disableAnalytics
 import app.revanced.patcher.extensions.addInstructions
 import app.revanced.patcher.extensions.getInstruction
 import app.revanced.patcher.extensions.replaceInstruction
-import app.revanced.patcher.extensions.stringReference
 import app.revanced.patcher.patch.bytecodePatch
-import app.revanced.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 @Suppress("unused")
@@ -25,14 +23,11 @@ val disableAnalyticsPatch = bytecodePatch(
             """
         )
 
-        // Replaces the Facebook analytics url with BOGUS. Absent on newer builds where the two
-        // anchor strings no longer share a method, so it is skipped there.
-        facebookAnalyticsUrlInitMethodOrNull?.apply {
-            val urlIndex = indexOfFirstInstructionOrThrow {
-                stringReference?.string == FACEBOOK_ANALYTICS_URL
-            }
-            val register = getInstruction<OneRegisterInstruction>(urlIndex).registerA
-            replaceInstruction(urlIndex, "const-string v$register, \"BOGUS\"")
+        // Replaces the Facebook analytics url with BOGUS, skipped on builds where the match is null.
+        facebookAnalyticsUrlInitMethodMatch.methodOrNull?.let { method ->
+            val urlIndex = facebookAnalyticsUrlInitMethodMatch[0]
+            val register = method.getInstruction<OneRegisterInstruction>(urlIndex).registerA
+            method.replaceInstruction(urlIndex, "const-string v$register, \"BOGUS\"")
         }
     }
 }

@@ -12,8 +12,6 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 internal const val MEDIA_OPTION_CLASS_DESCRIPTOR =
     "Lcom/instagram/feed/media/mediaoption/MediaOption\$Option;"
@@ -52,21 +50,19 @@ internal val BytecodePatchContext.navigateToCameraMethod by
 internal val BytecodePatchContext.clipsOrganicMoreOptionsMethod by
     gettingFirstMethodDeclaratively("ClipsOrganicMoreOptionsHelper")
 
-// The post menu's option allowlist; rows whose option is off it are dropped before drawing.
-internal val BytecodePatchContext.reducedMenuOptionAllowlistMethodOrNull by gettingFirstMethodDeclarativelyOrNull {
+// The post menu's option allowlist; rows whose option is off it are dropped before drawing. Absent on 425.
+internal val BytecodePatchContext.reducedMenuOptionAllowlistMethodMatch by composingFirstMethod {
     accessFlags(AccessFlags.STATIC)
     returnType("Ljava/util/List;")
     parameterTypes("Z")
-    custom {
-        val referencedOptions = instructionsOrNull
-            ?.mapNotNull { (it as? ReferenceInstruction)?.reference as? FieldReference }
-            ?.map { it.name }
-            ?.toSet()
-            .orEmpty()
-        "HIDE_OPTIONS" in referencedOptions &&
-            "SEE_FEWER_CONNECTED" in referencedOptions &&
-            "REPORT" in referencedOptions
-    }
+    instructions(Opcode.RETURN_OBJECT())
+    instructions(
+        predicates = unorderedAllOf(
+            field { name == "HIDE_OPTIONS" },
+            field { name == "SEE_FEWER_CONNECTED" },
+            field { name == "REPORT" },
+        ),
+    )
 }
 
 // Adds a single option row to a post's "..." menu.

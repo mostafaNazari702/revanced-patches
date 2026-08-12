@@ -23,9 +23,10 @@ internal val BytecodePatchContext.onInterceptTouchEventMethodMatch by composingF
 }
 
 // Applies a new position to the container's edge-panel spring.
-internal val BytecodePatchContext.setInternalPositionMethod by gettingFirstMethodDeclaratively {
+internal val BytecodePatchContext.setInternalPositionMethodMatch by composingFirstMethod {
     definingClass(SWIPE_NAVIGATION_CONTAINER_CLASS_DESCRIPTOR)
     name("setInternalPosition")
+    instructions(field { definingClass == POSITION_CONFIG_CLASS_DESCRIPTOR && type == "Ljava/lang/String;" })
 }
 
 // Settles the edge swipe on release, feeding the fling velocity (2nd parameter) into the spring.

@@ -7,7 +7,6 @@ import app.revanced.patcher.extensions.fieldReference
 import app.revanced.patcher.extensions.getInstruction
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.util.addInstructionsAtControlFlowLabel
-import app.revanced.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 
 @Suppress("unused")
@@ -29,14 +28,10 @@ val disableSwipeNavigationPatch = bytecodePatch(
         }
 
         // Gesture-source string field, taken by reference from its use so no obfuscated name is hardcoded.
-        val positionSourceField = setInternalPositionMethod.run {
-            val fieldIndex = indexOfFirstInstructionOrThrow {
-                fieldReference?.definingClass == POSITION_CONFIG_CLASS_DESCRIPTOR &&
-                    fieldReference?.type == "Ljava/lang/String;"
-            }
-            getInstruction(fieldIndex).fieldReference!!
+        val positionSourceField = setInternalPositionMethodMatch.let {
+            it.method.getInstruction(it[0]).fieldReference!!
         }
-        setInternalPositionMethod.addInstructionsWithLabels(
+        setInternalPositionMethodMatch.method.addInstructionsWithLabels(
             0,
             """
                 move-object/from16 v0, p1
@@ -52,7 +47,7 @@ val disableSwipeNavigationPatch = bytecodePatch(
                 :ig_swipe_block
                 return-void
             """,
-            ExternalLabel("ig_swipe_continue", setInternalPositionMethod.getInstruction(0)),
+            ExternalLabel("ig_swipe_continue", setInternalPositionMethodMatch.method.getInstruction(0)),
         )
 
         // A hard fling feeds velocity (p2) straight into the spring, bypassing the block above, zero it.

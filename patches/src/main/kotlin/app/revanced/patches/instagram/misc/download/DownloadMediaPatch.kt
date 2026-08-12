@@ -52,14 +52,14 @@ val downloadMediaPatch = bytecodePatch(
         }
 
         // Append DOWNLOAD to the menu's option allowlist so the row is not filtered out before drawing.
-        reducedMenuOptionAllowlistMethodOrNull?.apply {
-            val returnIndex = indexOfFirstInstructionOrThrow(Opcode.RETURN_OBJECT)
-            val listRegister = getInstruction<OneRegisterInstruction>(returnIndex).registerA
-            val registers = getFreeRegisterProvider(returnIndex, 2, listRegister)
+        reducedMenuOptionAllowlistMethodMatch.methodOrNull?.let { method ->
+            val returnIndex = reducedMenuOptionAllowlistMethodMatch[0]
+            val listRegister = method.getInstruction<OneRegisterInstruction>(returnIndex).registerA
+            val registers = method.getFreeRegisterProvider(returnIndex, 2, listRegister)
             val listCopyRegister = registers.getFreeRegister()
             val downloadRegister = registers.getFreeRegister()
 
-            addInstructions(
+            method.addInstructions(
                 returnIndex,
                 """
                     new-instance v$listCopyRegister, Ljava/util/ArrayList;
@@ -82,7 +82,7 @@ val downloadMediaPatch = bytecodePatch(
             """
                 invoke-static { v3 }, ${overflowHelperClassDef.getOverflowMediaMethod()}
                 move-result-object v0
-            """.trimIndent()
+            """
         }
 
         // p0/p1 are high registers here, so move them low before if-ne/iget (4-bit encoded).
