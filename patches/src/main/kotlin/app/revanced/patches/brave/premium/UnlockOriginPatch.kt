@@ -47,9 +47,9 @@ val unlockOriginPatch =
             )
 
             // 5. Intercept BraveOriginPreferences.onPreferenceChange to spoof purchase state before Mojo IPC.
-            braveOriginPreferencesOnPreferenceChangeMethod.apply {
-                val invokeInstructionIndex = getOriginMojoCallInstructionIndex()
-                val invokeInstruction = getInstruction(invokeInstructionIndex)
+            braveOriginPreferencesOnPreferenceChangeMethodMatch.apply {
+                val invokeInstructionIndex = this[0]
+                val invokeInstruction = method.getInstruction(invokeInstructionIndex)
                 val (registerC, registerD, registerE) = when (invokeInstruction) {
                     is FiveRegisterInstruction -> Triple(
                         invokeInstruction.registerC,
@@ -64,7 +64,7 @@ val unlockOriginPatch =
                     else -> error("Unknown instruction format for invoke instruction: $invokeInstruction")
                 }
 
-                addInstructions(
+                method.addInstructions(
                     invokeInstructionIndex + 1,
                     """
                         invoke-static {}, $braveLocalStateGetMethod

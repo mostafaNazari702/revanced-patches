@@ -64,20 +64,18 @@ internal fun BytecodePatchContext.getAppRestrictionsProviderOnRestrictionsReceiv
     )
 }
 
-internal val BytecodePatchContext.braveOriginPreferencesOnPreferenceChangeMethod by gettingFirstMethodDeclaratively("BraveWalletDisabled") {
+internal val BytecodePatchContext.braveOriginPreferencesOnPreferenceChangeMethodMatch by composingFirstMethod("BraveWalletDisabled") {
     definingClass("Lorg/chromium/chrome/browser/settings/BraveOriginPreferences;")
     returnType("Z")
     parameterTypes("Landroidx/preference/Preference;", "Ljava/lang/Object;")
+    instructions(
+        method {
+            parameterTypes.size == 3 &&
+                parameterTypes[0] == "Ljava/lang/String;" &&
+                parameterTypes[1] == "Z"
+        },
+    )
 }
-
-internal fun Method.getOriginMojoCallInstructionIndex() =
-    indexOfFirstInstructionOrThrow {
-        (opcode == Opcode.INVOKE_INTERFACE || opcode == Opcode.INVOKE_INTERFACE_RANGE ||
-            opcode == Opcode.INVOKE_VIRTUAL || opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
-            methodReference!!.parameterTypes.size == 3 &&
-            methodReference!!.parameterTypes[0] == "Ljava/lang/String;" &&
-            methodReference!!.parameterTypes[1] == "Z"
-    }
 
 internal val BytecodePatchContext.showOriginSettingsForRestartMethod by gettingFirstMethodDeclaratively {
     definingClass("Lorg/chromium/chrome/browser/brave_origin/BraveOriginSettingsLauncherHelper;")
